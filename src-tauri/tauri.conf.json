@@ -60,7 +60,7 @@
   "plugins": {
     "updater": {
       "endpoints": ["https://github.com/GENERAL868/flowbit/releases/latest/download/latest.json"],
-      "pubkey": "NOT-SET-YET",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA1REVDRTM0RjMyODk1RjcKUldUM2xTanpOTTdlQmZna2lKcUh2Wkx4VU4vYnMwTzlmb2tYYVd0Y0pOMDNOUWQ0MHMrclpzZ1gK",
       "requireSignedVersion": true,
       "windows": {
         "installMode": "passive"
