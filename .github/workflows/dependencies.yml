@@ -1,0 +1,101 @@
+name: Dependencies
+
+# Checks the libraries Flowbit is built from: known vulnerabilities, licenses and
+# sources. Every day too, as new vulnerabilities are found in old versions.
+on:
+  pull_request:
+    paths:
+      - src-tauri/Cargo.toml
+      - src-tauri/Cargo.lock
+      - src-tauri/deny.toml
+      - src-tauri/patches/librqbit/Cargo.toml
+      - package.json
+      - package-lock.json
+      - .github/workflows/**
+  schedule:
+    - cron: '40 5 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  cargo-deny:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      advisories: ${{ steps.advisories.outputs.ids }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@4fead11d320dd82fe0017341561c0da863a5896b # v2.91.7
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: Known vulnerabilities
+        id: advisories
+        working-directory: src-tauri
+        run: |
+          set -o pipefail
+          status=0
+          cargo deny check advisories 2>&1 | tee /tmp/advisories.txt || status=1
+          if [ "$status" = 1 ]; then
+            ids="$(grep -oE 'ID: (RUSTSEC|GHSA|CVE)-[A-Za-z0-9-]+' /tmp/advisories.txt | cut -c5- | sort -u | paste -sd' ')"
+            echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+
+      - name: Licenses, sources and versions
+        if: ${{ !cancelled() }}
+        working-directory: src-tauri
+        run: cargo deny check licenses sources bans
+
+  # The daily check opens one issue per set of advisories, so nobody has to look
+  report:
+    needs: cargo-deny
+    if: ${{ failure() && github.event_name == 'schedule' && needs.cargo-deny.outputs.advisories != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write # to open the issue
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          IDS: ${{ needs.cargo-deny.outputs.advisories }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Known vulnerability in a dependency: $IDS"
+          open="$(gh issue list --state open --label dependencies --limit 200 --json title --jq '.[].title')"
+          if grep -qxF "$title" <<< "$open"; then
+            echo "Already reported"
+            exit 0
+          fi
+          {
+            echo "The daily check found a library with a known vulnerability:"
+            echo
+            for id in $IDS; do echo "- https://rustsec.org/advisories/$id"; done
+            echo
+            echo "Update the library, or add the advisory to \`src-tauri/deny.toml\` with the reason it can't affect Flowbit. [Details]($RUN)"
+          } > /tmp/body.md
+          gh issue create --title "$title" --label security --label dependencies --body-file /tmp/body.md
+
+  # Compares the pull request's libraries with main's, npm packages and actions included
+  review:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: low

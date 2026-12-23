@@ -1,0 +1,46 @@
+# What cargo-deny checks: known vulnerabilities, licenses and where crates come from.
+# Runs on pull requests that change dependencies, and every day
+# (.github/workflows/dependencies.yml).
+
+[graph]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+
+[advisories]
+version = 2
+yanked = "warn"
+# Unmaintained crates only matter here when Flowbit chose them itself: the GTK 3
+# bindings come with Tauri on Linux
+unmaintained = "workspace"
+ignore = [
+    { id = "RUSTSEC-2026-0293", reason = "ringbuf, through librqbit's uTP: needs an element whose Drop panics, but uTP only stores bytes, and it's off in Flowbit" },
+]
+
+[licenses]
+version = 2
+# Licenses that fit an MIT program that ships as one file
+allow = [
+    "0BSD",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSL-1.0",
+    "CC0-1.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+# librqbit is a folder in this repository
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
