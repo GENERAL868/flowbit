@@ -3,7 +3,7 @@
 What Flowbit shows in Arabic about new versions. It has the same versions and points as
 [CHANGELOG.md](CHANGELOG.md), from 0.2.0 on.
 
-## [Unreleased]
+## [0.2.2] - 2026-12-23
 
 ### Changed
 
