@@ -1,0 +1,58 @@
+# Fuzzing: cargo-fuzz throws millions of broken inputs at the code that reads things from
+# strangers. See docs/DEVELOPMENT.md. The code is included by path, so the window's
+# libraries (Tauri, WebKitGTK) aren't needed here.
+[package]
+name = "flowbit-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2021"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+anyhow = "1"
+libfuzzer-sys = "0.4"
+librqbit = { path = "../patches/librqbit", default-features = false, features = ["rust-tls"] }
+librqbit-core = { version = "=9.1.0", default-features = false }
+url = "2"
+
+[workspace]
+
+[profile.release]
+debug = 1
+
+# Libraries count as they do in the released app. Reading a number that is too big only
+# stops with these checks on; without them it's refused later, as a length that can't be
+# right. Flowbit's own code keeps the checks.
+[profile.release.package."*"]
+debug-assertions = true
+overflow-checks = false
+
+[[bin]]
+name = "links"
+path = "fuzz_targets/links.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "request"
+path = "fuzz_targets/request.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "subtitles"
+path = "fuzz_targets/subtitles.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "torrent"
+path = "fuzz_targets/torrent.rs"
+test = false
+doc = false
+bench = false

@@ -1372,6 +1372,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tokio",
+ "url",
  "webview2-com",
  "windows",
  "winreg",

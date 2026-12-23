@@ -8,13 +8,15 @@
 
 use std::{io::SeekFrom, net::Ipv4Addr, path::Path, sync::Arc, time::Duration};
 
-use anyhow::Context;
 use tokio::{
     io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
 };
 
-use crate::engine::Engine;
+use crate::{
+    engine::Engine,
+    http::{parse_range, Request},
+};
 
 const MAX_REQUEST_BYTES: usize = 8 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
@@ -22,6 +24,8 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 pub struct StreamServer {
     pub port: u16,
     pub secret: String,
+    /// How long a client gets to send its request
+    request_timeout: Duration,
 }
 
 impl StreamServer {
@@ -32,7 +36,14 @@ impl StreamServer {
             Err(_) => TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?,
         };
         let port = listener.local_addr()?.port();
-        Ok((Self { port, secret }, listener))
+        Ok((
+            Self {
+                port,
+                secret,
+                request_timeout: REQUEST_TIMEOUT,
+            },
+            listener,
+        ))
     }
 
     pub fn url(&self, id: usize, file: usize, name: &str) -> String {
@@ -51,6 +62,8 @@ pub fn spawn(listener: TcpListener, server: Arc<StreamServer>, engine: std::sync
     tokio::spawn(async move {
         loop {
             let Ok((socket, _)) = listener.accept().await else {
+                // Out of sockets, for example: give the others time to close
+                tokio::time::sleep(Duration::from_millis(50)).await;
                 continue;
             };
             let server = server.clone();
@@ -67,10 +80,11 @@ async fn handle(
     server: &StreamServer,
     engine: std::sync::Weak<Engine>,
 ) -> anyhow::Result<()> {
-    let request = match tokio::time::timeout(REQUEST_TIMEOUT, read_request(&mut socket)).await {
-        Ok(Ok(r)) => r,
-        _ => return respond(&mut socket, 400, "Bad Request", &[]).await,
-    };
+    let request =
+        match tokio::time::timeout(server.request_timeout, read_request(&mut socket)).await {
+            Ok(Ok(r)) => r,
+            _ => return respond(&mut socket, 400, "Bad Request", &[]).await,
+        };
 
     // Only our own address, so a website can't reach us through DNS rebinding
     let host_ok = request.header("host").is_some_and(|h| {
@@ -93,17 +107,7 @@ async fn handle(
         }
     };
 
-    // /stream/<secret>/<torrent id>/<file index>[/<name>]
-    let mut parts = request.path.trim_start_matches('/').split('/');
-    let (Some("stream"), Some(secret), Some(id), Some(file)) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return respond(&mut socket, 404, "Not Found", &[]).await;
-    };
-    if !constant_time_eq(secret.as_bytes(), server.secret.as_bytes()) {
-        return respond(&mut socket, 404, "Not Found", &[]).await;
-    }
-    let (Ok(id), Ok(file)) = (id.parse::<usize>(), file.parse::<usize>()) else {
+    let Some((id, file)) = request.stream_target(&server.secret) else {
         return respond(&mut socket, 404, "Not Found", &[]).await;
     };
     let Some(engine) = engine.upgrade() else {
@@ -165,21 +169,6 @@ async fn handle(
     Ok(())
 }
 
-struct Request {
-    method: String,
-    path: String,
-    headers: Vec<(String, String)>,
-}
-
-impl Request {
-    fn header(&self, name: &str) -> Option<&str> {
-        self.headers
-            .iter()
-            .find(|(k, _)| k.eq_ignore_ascii_case(name))
-            .map(|(_, v)| v.as_str())
-    }
-}
-
 async fn read_request(socket: &mut TcpStream) -> anyhow::Result<Request> {
     let mut buf = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
@@ -189,43 +178,7 @@ async fn read_request(socket: &mut TcpStream) -> anyhow::Result<Request> {
         buf.extend_from_slice(&chunk[..n]);
         anyhow::ensure!(buf.len() <= MAX_REQUEST_BYTES, "request too large");
     }
-    let text = std::str::from_utf8(&buf).context("not utf-8")?;
-    let mut lines = text.split("\r\n");
-    let mut first = lines.next().unwrap_or_default().split(' ');
-    let method = first.next().unwrap_or_default().to_owned();
-    let path = first.next().unwrap_or_default().to_owned();
-    let headers = lines
-        .take_while(|l| !l.is_empty())
-        .filter_map(|l| l.split_once(':'))
-        .map(|(k, v)| (k.trim().to_owned(), v.trim().to_owned()))
-        .collect();
-    Ok(Request {
-        method,
-        path,
-        headers,
-    })
-}
-
-/// "bytes=a-b", "bytes=a-" or "bytes=-n" as [start, end)
-fn parse_range(header: &str, len: u64) -> Option<(u64, u64)> {
-    let spec = header.trim().strip_prefix("bytes=")?;
-    if spec.contains(',') {
-        return None; // several ranges: not needed by players
-    }
-    let (start, end) = spec.split_once('-')?;
-    let (start, end) = if start.is_empty() {
-        let suffix: u64 = end.parse().ok()?;
-        (len.saturating_sub(suffix), len)
-    } else {
-        let start: u64 = start.parse().ok()?;
-        let end = if end.is_empty() {
-            len
-        } else {
-            end.parse::<u64>().ok()?.saturating_add(1).min(len)
-        };
-        (start, end)
-    };
-    (start < end && start < len).then_some((start, end))
+    Request::parse(&buf)
 }
 
 async fn write_head(
@@ -256,10 +209,6 @@ async fn respond(
     write_head(socket, status, reason, &all).await?;
     socket.shutdown().await.ok();
     Ok(())
-}
-
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
-    a.len() == b.len() && a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
 
 fn mime_type(name: &str) -> &'static str {
@@ -336,15 +285,206 @@ pub fn random_secret() -> String {
 mod tests {
     use super::*;
 
+    const SECRET: &str = "0123456789abcdef0123456789abcdef";
+    const CONTENT: &[u8] = b"the only thing the server may give";
+
+    /// The server with one finished torrent, with no network beyond 127.0.0.1
+    struct Target {
+        port: u16,
+        id: usize,
+        _engine: Arc<Engine>,
+        _dir: crate::engine::TestDir,
+    }
+
+    async fn start() -> Target {
+        let dir = crate::engine::TestDir::new("stream");
+        let shared = dir.0.join("shared.mkv");
+        std::fs::write(&shared, CONTENT).unwrap();
+        std::fs::write(dir.0.join("private.txt"), "private").unwrap();
+        let engine = Arc::new(Engine::offline(&dir.0).await);
+        let id = engine.share_quietly(&shared).await;
+        let (mut server, listener) = StreamServer::bind(0, SECRET.into()).await.unwrap();
+        server.request_timeout = Duration::from_millis(400);
+        let port = server.port;
+        spawn(listener, Arc::new(server), Arc::downgrade(&engine));
+        Target {
+            port,
+            id,
+            _engine: engine,
+            _dir: dir,
+        }
+    }
+
+    impl Target {
+        /// Sends raw bytes, and reads the answer until the server closes
+        async fn send(&self, raw: &str) -> String {
+            let mut socket = TcpStream::connect(("127.0.0.1", self.port)).await.unwrap();
+            // The server may close before it has read everything
+            socket.write_all(raw.as_bytes()).await.ok();
+            let mut answer = Vec::new();
+            tokio::time::timeout(Duration::from_secs(5), socket.read_to_end(&mut answer))
+                .await
+                .expect("the server didn't close the connection")
+                .ok();
+            String::from_utf8(answer).unwrap()
+        }
+
+        async fn get(&self, path: &str) -> String {
+            let port = self.port;
+            self.send(&format!(
+                "GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"
+            ))
+            .await
+        }
+
+        fn path(&self) -> String {
+            format!("/stream/{SECRET}/{}/0", self.id)
+        }
+    }
+
+    fn status(answer: &str) -> &str {
+        answer.split(' ').nth(1).unwrap_or("closed")
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_player_gets_its_file() {
+        let t = start().await;
+        let answer = t.get(&format!("{}/shared.mkv", t.path())).await;
+        assert_eq!(status(&answer), "200");
+        assert!(answer.as_bytes().ends_with(CONTENT), "{answer}");
+        assert!(answer.contains("X-Content-Type-Options: nosniff"));
+        // Without CORS headers, a page can't read what it managed to request
+        assert!(!answer.to_lowercase().contains("access-control"));
+
+        let (path, port) = (t.path(), t.port);
+        let answer = t
+            .send(&format!(
+                "GET {path} HTTP/1.1\r\nHost: localhost:{port}\r\nRange: bytes=4-7\r\n\r\n"
+            ))
+            .await;
+        assert_eq!(status(&answer), "206");
+        assert!(answer.ends_with("\r\n\r\nonly"), "{answer}");
+    }
+
+    // DNS rebinding: a website's own domain pointed at 127.0.0.1 still sends its name
+    #[tokio::test(flavor = "multi_thread")]
+    async fn websites_are_refused_by_host() {
+        let t = start().await;
+        let (path, port) = (t.path(), t.port);
+        for host in [
+            "Host: evil.example\r\n".to_owned(),
+            format!("Host: evil.example:{port}\r\n"),
+            format!("Host: 127.0.0.1.evil.example:{port}\r\n"),
+            format!("Host: 127.0.0.1:{port}.evil.example\r\n"),
+            format!("Host: evil@127.0.0.1:{port}\r\n"),
+            format!("Host: 127.0.0.1:{}\r\n", port ^ 1),
+            "Host: 127.0.0.1\r\n".to_owned(),
+            "Host:\r\n".to_owned(),
+            format!("X-Forwarded-Host: 127.0.0.1:{port}\r\n"),
+            String::new(),
+            // The first one counts
+            format!("Host: evil.example\r\nHost: 127.0.0.1:{port}\r\n"),
+        ] {
+            let answer = t.send(&format!("GET {path} HTTP/1.1\r\n{host}\r\n")).await;
+            assert_eq!(status(&answer), "403", "{host}");
+            assert!(!answer.contains("only"));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn nothing_without_the_secret_or_outside_the_torrent() {
+        let t = start().await;
+        let id = t.id;
+        for path in [
+            "/".to_owned(),
+            format!("/stream/{id}/0"),
+            format!("/stream//{id}/0"),
+            format!("/stream/{}/{id}/0", "0".repeat(32)),
+            format!("/stream/{}/{id}/0", &SECRET[..31]),
+            format!("/stream/{SECRET}/{id}/1"),
+            format!("/stream/{SECRET}/{}/0", id + 1),
+            format!("/stream/{SECRET}/{id}/../private.txt"),
+            format!("/stream/{SECRET}/{id}/..%2fprivate.txt"),
+            format!("/stream/{SECRET}/../../private.txt"),
+        ] {
+            assert_eq!(status(&t.get(&path).await), "404", "{path}");
+        }
+        // The name after the number is only for show
+        let answer = t.get(&format!("{}/../../private.txt", t.path())).await;
+        assert!(answer.as_bytes().ends_with(CONTENT));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn only_reading_is_allowed() {
+        let t = start().await;
+        let (path, port) = (t.path(), t.port);
+        for method in [
+            "POST", "PUT", "DELETE", "OPTIONS", "PATCH", "CONNECT", "get",
+        ] {
+            let raw = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n");
+            assert_eq!(status(&t.send(&raw).await), "405", "{method}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn huge_and_broken_requests_are_dropped() {
+        let t = start().await;
+        let port = t.port;
+        let huge = "a".repeat(200 * 1024);
+        for raw in [
+            format!("GET /{huge} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"),
+            format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX: {huge}\r\n\r\n"),
+            format!("GET / HTTP/1.1\r\n{}\r\n", "A: b\r\n".repeat(20_000)),
+        ] {
+            // Closing with data still unread can also reach us as a reset
+            let answer = t.send(&raw).await;
+            assert!(matches!(status(&answer), "400" | "closed"), "{answer}");
+        }
+        assert_eq!(status(&t.send("\r\n\r\n").await), "403");
+        assert_eq!(status(&t.get(&t.path()).await), "200");
+    }
+
+    // Slowloris: connections that never finish their request must not use the server up
+    #[tokio::test(flavor = "multi_thread")]
+    async fn slow_connections_dont_block_the_player() {
+        let t = start().await;
+        let mut slow = Vec::new();
+        for _ in 0..100 {
+            let mut socket = TcpStream::connect(("127.0.0.1", t.port)).await.unwrap();
+            socket
+                .write_all(b"GET /stream HTTP/1.1\r\nHost:")
+                .await
+                .unwrap();
+            slow.push(socket);
+        }
+        assert_eq!(status(&t.get(&t.path()).await), "200");
+
+        // One that keeps sending a byte at a time is cut off too
+        let mut drip = slow.pop().unwrap();
+        let cut_off = async {
+            loop {
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                if drip.write_all(b"a").await.is_err() {
+                    break;
+                }
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), cut_off)
+            .await
+            .expect("a slow connection was kept open");
+        for mut socket in slow {
+            let mut answer = String::new();
+            tokio::time::timeout(Duration::from_secs(5), socket.read_to_string(&mut answer))
+                .await
+                .expect("a slow connection was kept open")
+                .ok();
+            assert_eq!(status(&answer), "400");
+        }
+    }
+
     #[test]
-    fn ranges() {
-        assert_eq!(parse_range("bytes=0-99", 1000), Some((0, 100)));
-        assert_eq!(parse_range("bytes=900-", 1000), Some((900, 1000)));
-        assert_eq!(parse_range("bytes=-100", 1000), Some((900, 1000)));
-        assert_eq!(parse_range("bytes=990-2000", 1000), Some((990, 1000)));
-        assert_eq!(parse_range("bytes=1000-", 1000), None);
-        assert_eq!(parse_range("bytes=5-1", 1000), None);
-        assert_eq!(parse_range("bytes=0-1,5-6", 1000), None);
+    fn secrets_are_128_bits_and_differ() {
         assert_eq!(random_secret().len(), 32);
+        assert_ne!(random_secret(), random_secret());
     }
 }

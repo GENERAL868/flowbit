@@ -9,7 +9,10 @@ ui/                    the window: index.html, app.js, i18n.js (English, Arabic)
 src-tauri/src/
   lib.rs               app setup, commands for the window, tray, notifications, single instance
   engine.rs            librqbit session, torrent and file views, safe file paths
+  links.rs             magnet links, info hashes and web links, cleaned before use
+  fetch.rs             downloads .torrent files from web links
   stream_server.rs     the localhost streaming server mpv plays from
+  http.rs              reads the requests it gets
   player.rs            starts mpv on a stream URL
   library.rs           watch library (library.json), following playback through mpv's IPC pipe
   posters.rs           posters grabbed with mpv, and the Mark of the Web
@@ -24,6 +27,7 @@ src-tauri/src/
   handlers_linux.rs    the same on Linux (desktop entry + xdg-mime)
 src-tauri/resources/   mpv's config, .torrent file icon (and mpv.exe, see below)
 src-tauri/tauri.linux.conf.json   Linux packages: deb, rpm, AppImage
+src-tauri/fuzz/         fuzz targets for everything that reads input from outside
 src-tauri/patches/     librqbit 9.0.1 with Windows fixes (see patches/librqbit/PATCHES.md)
 ```
 
@@ -54,6 +58,19 @@ npx tauri build        # installer in src-tauri/target/release/bundle/nsis
 ```
 
 For a portable copy, put `Flowbit.exe` and the `resources` folder from `src-tauri/target/release` in a folder with an empty `Portable Settings` folder next to `Flowbit.exe`.
+
+## Tests against hostile input
+
+`cargo test` includes attacks on the streaming server, links and torrent file names. The code that reads input from outside is also fuzzed, by [`fuzz.yml`](../.github/workflows/fuzz.yml). To run a target yourself, on Linux:
+
+```bash
+cargo install cargo-fuzz
+cd src-tauri
+mkdir -p fuzz/corpus/links
+cargo +nightly fuzz run links fuzz/corpus/links fuzz/seeds/links
+```
+
+The targets are `links`, `request`, `subtitles` and `torrent`.
 
 ## Notes
 

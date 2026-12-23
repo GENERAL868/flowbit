@@ -15,7 +15,12 @@ use librqbit::{
 };
 use serde::Serialize;
 
-use crate::{prefs::Prefs, stream_server::StreamServer};
+use crate::{
+    fetch::{self, Fetched},
+    links::{self, Link, LinkError},
+    prefs::Prefs,
+    stream_server::StreamServer,
+};
 
 /// Port of the local streaming server that mpv plays from. A fixed port, and a
 /// secret that's kept between runs, keep stream URLs the same, so mpv remembers
@@ -113,17 +118,19 @@ impl Engine {
 
     /// Adds a magnet link, info hash, URL or .torrent file path
     pub async fn add(&self, source: &str, output_folder: Option<String>) -> anyhow::Result<usize> {
-        let source = source.trim();
-        let add = if source.to_ascii_lowercase().starts_with("magnet:") {
-            AddTorrent::from_url(strip_loopback_trackers(source))
-        } else if is_url_like(source) {
-            anyhow::ensure!(
-                !url_host(source).is_some_and(is_loopback_host),
-                "torrent links to this computer aren't allowed"
-            );
-            AddTorrent::from_url(source.to_owned())
-        } else {
-            AddTorrent::from_bytes(read_torrent_file(Path::new(source))?)
+        let add = match links::parse(source) {
+            Ok(Link::Magnet(magnet)) => AddTorrent::from_url(magnet),
+            Ok(Link::Web(url)) => match fetch::torrent(url).await? {
+                Fetched::File(bytes) => AddTorrent::from_bytes(bytes),
+                Fetched::Magnet(magnet) => match links::parse(&magnet)? {
+                    Link::Magnet(magnet) => AddTorrent::from_url(magnet),
+                    Link::Web(_) => anyhow::bail!("not a magnet link"),
+                },
+            },
+            Err(LinkError::NotALink) => {
+                AddTorrent::from_bytes(read_torrent_file(Path::new(source.trim()))?)
+            }
+            Err(err) => return Err(err.into()),
         };
         self.add_torrent(add, output_folder).await
     }
@@ -306,7 +313,7 @@ fn limits(prefs: &Prefs) -> LimitsConfig {
 }
 
 /// Largest .torrent file we read (big torrents with many files are a few MB)
-const MAX_TORRENT_FILE: u64 = 20 * 1024 * 1024;
+pub const MAX_TORRENT_FILE: u64 = 20 * 1024 * 1024;
 
 /// Reads a local .torrent file, and nothing else
 pub fn read_torrent_file(path: &Path) -> anyhow::Result<Vec<u8>> {
@@ -335,141 +342,6 @@ fn stream_secret(data_dir: &Path) -> String {
     let secret = crate::stream_server::random_secret();
     std::fs::write(&path, &secret).ok();
     secret
-}
-
-/// Removes trackers on this computer from a magnet link. A magnet link opened from a
-/// website could otherwise make us send requests to local services (SSRF).
-fn strip_loopback_trackers(magnet: &str) -> String {
-    let Some((base, query)) = magnet.split_once('?') else {
-        return magnet.to_owned();
-    };
-    let kept: Vec<&str> = query
-        .split('&')
-        .filter(|param| match param.split_once('=') {
-            Some((key, value))
-                if key.eq_ignore_ascii_case("tr")
-                    || key.to_ascii_lowercase().starts_with("tr.") =>
-            {
-                !url_host(&percent_decode(value)).is_some_and(is_loopback_host)
-            }
-            _ => true,
-        })
-        .collect();
-    format!("{base}?{}", kept.join("&"))
-}
-
-/// The host of a URL like "scheme://host:port/path"
-fn url_host(url: &str) -> Option<String> {
-    let rest = url.split_once("://")?.1;
-    let authority = rest.split(['/', '?', '#']).next()?;
-    let host_port = authority.rsplit_once('@').map_or(authority, |(_, h)| h);
-    let host = if let Some(v6) = host_port.strip_prefix('[') {
-        v6.split(']').next()?
-    } else {
-        host_port.split(':').next()?
-    };
-    Some(host.to_ascii_lowercase())
-}
-
-fn is_loopback_host(host: String) -> bool {
-    let host = host.trim_end_matches('.');
-    if host == "localhost" || host.ends_with(".localhost") {
-        return true;
-    }
-    match host.parse::<std::net::IpAddr>() {
-        Ok(std::net::IpAddr::V4(ip)) => ip.is_loopback() || ip.is_unspecified(),
-        Ok(std::net::IpAddr::V6(ip)) => {
-            ip.is_loopback()
-                || ip.is_unspecified()
-                || ip.to_ipv4_mapped().is_some_and(|v4| v4.is_loopback())
-        }
-        // Decimal or hex forms of 127.0.0.1 ("2130706433", "0x7f000001")
-        Err(_) => {
-            let n = if let Some(hex) = host.strip_prefix("0x") {
-                u32::from_str_radix(hex, 16).ok()
-            } else {
-                host.parse::<u32>().ok()
-            };
-            n.is_some_and(|n| n >> 24 == 127 || n == 0)
-        }
-    }
-}
-
-fn percent_decode(s: &str) -> String {
-    let bytes = s.as_bytes();
-    let mut out = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    let hex = |b: u8| (b as char).to_digit(16).map(|d| d as u8);
-    while i < bytes.len() {
-        if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let (Some(hi), Some(lo)) = (hex(bytes[i + 1]), hex(bytes[i + 2])) {
-                out.push(hi << 4 | lo);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(if bytes[i] == b'+' { b' ' } else { bytes[i] });
-        i += 1;
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn loopback_trackers_are_removed() {
-        let m = "magnet:?xt=urn:btih:abc&tr=http%3A%2F%2F127.0.0.1%3A8080%2Fannounce&tr=udp%3A%2F%2Ftracker.example.org%3A1337&tr=http://localhost/x&dn=a";
-        assert_eq!(
-            strip_loopback_trackers(m),
-            "magnet:?xt=urn:btih:abc&tr=udp%3A%2F%2Ftracker.example.org%3A1337&dn=a"
-        );
-        assert!(url_host("http://[::1]:80/").is_some_and(is_loopback_host));
-        assert!(url_host("http://2130706433/").is_some_and(is_loopback_host));
-        assert!(url_host("http://user@127.1.2.3/").is_some_and(is_loopback_host));
-        assert!(!url_host("https://example.org/a.torrent").is_some_and(is_loopback_host));
-        assert!(!url_host("http://192.168.1.5:8080/a").is_some_and(is_loopback_host));
-    }
-
-    #[test]
-    fn torrent_paths_stay_in_the_download_folder() {
-        use librqbit::safe_path::{ensure_relative, safe_relative_path, sanitize_component};
-        assert_eq!(sanitize_component("C:evil.exe"), "C_evil.exe");
-        assert_eq!(sanitize_component("file.txt:stream"), "file.txt_stream");
-        assert_eq!(sanitize_component("CON"), "_CON");
-        assert_eq!(sanitize_component("com1.txt"), "_com1.txt");
-        assert_eq!(sanitize_component("name. . "), "name");
-        assert_eq!(sanitize_component(".."), "_");
-        assert_eq!(
-            sanitize_component("Movie (2020) [1080p].mkv"),
-            "Movie (2020) [1080p].mkv"
-        );
-        let p =
-            safe_relative_path(["C:", "Windows", "evil.dll"].into_iter().map(Into::into)).unwrap();
-        assert_eq!(p, PathBuf::from("C_").join("Windows").join("evil.dll"));
-        let base = PathBuf::from(r"D:\Downloads\Show");
-        assert!(base.join(&p).starts_with(&base));
-        assert!(ensure_relative(Path::new("..")).is_err());
-        // Drive and network paths only mean something on Windows; elsewhere "C:x" is
-        // an ordinary file name
-        #[cfg(windows)]
-        {
-            assert!(ensure_relative(Path::new("C:x")).is_err());
-            assert!(ensure_relative(Path::new(r"\\server\share")).is_err());
-        }
-        #[cfg(unix)]
-        assert!(ensure_relative(Path::new("/etc/passwd")).is_err());
-    }
-}
-
-pub fn is_url_like(s: &str) -> bool {
-    let lower = s.to_ascii_lowercase();
-    lower.starts_with("magnet:")
-        || lower.starts_with("http://")
-        || lower.starts_with("https://")
-        || (s.len() == 40 && s.chars().all(|c| c.is_ascii_hexdigit()))
-        || (s.len() == 32 && s.chars().all(|c| c.is_ascii_alphanumeric()) && !s.contains('.'))
 }
 
 /// What the torrent list shows for each torrent
@@ -585,4 +457,210 @@ pub struct FileView {
     pub progress: u64,
     pub included: bool,
     pub padding: bool,
+}
+
+/// A folder for one test, deleted afterwards
+#[cfg(test)]
+pub struct TestDir(pub PathBuf);
+
+#[cfg(test)]
+impl TestDir {
+    pub fn new(name: &str) -> Self {
+        let id = crate::stream_server::random_secret();
+        let dir = std::env::temp_dir().join(format!("flowbit-test-{name}-{id}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+}
+
+#[cfg(test)]
+impl Drop for TestDir {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.0).ok();
+    }
+}
+
+#[cfg(test)]
+impl Engine {
+    /// An engine that doesn't touch the network: no DHT, trackers or incoming peers
+    pub async fn offline(download_dir: &Path) -> Self {
+        let session = Session::new_with_opts(
+            download_dir.to_owned(),
+            SessionOptions {
+                dht: None,
+                listen: None,
+                disable_trackers: true,
+                disable_local_service_discovery: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let (stream, _) = StreamServer::bind(0, "unused".into()).await.unwrap();
+        Self {
+            session,
+            stream: Arc::new(stream),
+            stream_listener: Mutex::new(None),
+        }
+    }
+
+    /// Shares a file without announcing it, and waits until it can be streamed
+    pub async fn share_quietly(&self, path: &Path) -> usize {
+        let (_, handle) = self
+            .session
+            .create_and_serve_torrent(
+                path,
+                CreateTorrentOptions {
+                    name: None,
+                    trackers: Vec::new(),
+                    piece_length: None,
+                },
+            )
+            .await
+            .unwrap();
+        handle.wait_until_initialized().await.unwrap();
+        handle.id()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A .torrent file whose name and file paths can be anything
+    fn torrent(name: &str, files: &[&[&str]]) -> Vec<u8> {
+        let text = |s: &str| format!("{}:{s}", s.len());
+        let files: String = files
+            .iter()
+            .map(|path| {
+                let path: String = path.iter().map(|part| text(part)).collect();
+                format!("d6:lengthi1e4:pathl{path}ee")
+            })
+            .collect();
+        let mut out = format!(
+            "d4:infod5:filesl{files}e4:name{}12:piece lengthi16384e6:pieces20:",
+            text(name)
+        )
+        .into_bytes();
+        out.extend_from_slice(&[0; 20]);
+        out.extend_from_slice(b"ee");
+        out
+    }
+
+    const HOSTILE: &[&str] = &[
+        "..",
+        ".",
+        "...",
+        "../../evil.exe",
+        r"..\..\evil.exe",
+        "/etc/passwd",
+        r"\Windows\evil.dll",
+        r"\\server\share\evil.exe",
+        r"\\?\C:\evil.exe",
+        "C:evil.exe",
+        "C:",
+        "file.txt:stream",
+        "CON",
+        "com1.txt",
+        "NUL .txt",
+        "evil.exe. . ",
+        "a\0b",
+        "a\nb",
+        "",
+        " ",
+        "\u{202e}gpj.exe",
+    ];
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn hostile_names_stay_in_the_download_folder() {
+        let dir = TestDir::new("names");
+        let downloads = dir.0.join("downloads");
+        let engine = Engine::offline(&downloads).await;
+        let mut added = 0;
+        for (i, evil) in HOSTILE.iter().enumerate() {
+            // A different size of padding name keeps the info hashes apart
+            let ok = format!("ok{i}");
+            for (name, files) in [
+                (*evil, [&[ok.as_str()][..], &["b"]]),
+                (ok.as_str(), [&[*evil][..], &["b"]]),
+                (ok.as_str(), [&["a", *evil, "c"][..], &["b"]]),
+            ] {
+                let add = AddTorrent::from_bytes(torrent(name, &files));
+                let opts = AddTorrentOptions {
+                    paused: true,
+                    overwrite: true,
+                    ..Default::default()
+                };
+                // Refusing the torrent is fine too
+                let Ok(id) = engine.add_with(add, opts).await else {
+                    continue;
+                };
+                added += 1;
+                for file in 0..2 {
+                    let path = engine.file_path(id, file).unwrap();
+                    let relative = path.strip_prefix(&downloads).expect("outside the folder");
+                    librqbit::safe_path::ensure_relative(relative).unwrap();
+                    let relative = relative.to_string_lossy();
+                    assert!(!relative.contains([':', '\0', '\n']), "{relative:?}");
+                }
+            }
+        }
+        assert!(added > HOSTILE.len(), "only {added} were added");
+        // Nothing appeared next to the download folder
+        let outside: Vec<_> = std::fs::read_dir(&dir.0)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .filter(|n| n != "downloads")
+            .collect();
+        assert!(outside.is_empty(), "{outside:?}");
+    }
+
+    // Found by fuzzing: a piece length of 0 stopped the whole app
+    #[tokio::test(flavor = "multi_thread")]
+    async fn torrents_with_impossible_sizes_are_refused() {
+        let dir = TestDir::new("sizes");
+        let engine = Engine::offline(&dir.0).await;
+        let good = String::from_utf8(torrent("show", &[&["a"], &["b"]])).unwrap();
+        for (from, to) in [
+            ("12:piece lengthi16384e", "12:piece lengthi0e"),
+            ("12:piece lengthi16384e", "12:piece lengthi1e"),
+            ("d6:lengthi1e4", "d6:lengthi18446744073709551615e4"),
+            ("d6:lengthi1e4", "d6:lengthi9223372036854775808e4"),
+            ("d6:lengthi1e4", "d6:lengthi0e4"),
+            ("d6:lengthi1e4", "d6:lengthi70368744177664e4"),
+        ] {
+            let bad = good.replace(from, to);
+            assert_ne!(bad, good);
+            assert!(engine.add_bytes(bad.into_bytes()).await.is_err(), "{to}");
+        }
+        assert!(engine.add_bytes(good.into_bytes()).await.is_ok());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn links_to_this_computer_are_refused() {
+        let dir = TestDir::new("links");
+        let engine = Engine::offline(&dir.0).await;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        for host in ["127.0.0.1", "localhost", "127.1", "[::1]"] {
+            let link = format!("http://{host}:{port}/a.torrent");
+            let err = engine.add(&link, None).await.unwrap_err();
+            assert_eq!(err.downcast_ref(), Some(&LinkError::ThisComputer), "{link}");
+        }
+        let nobody = tokio::time::timeout(std::time::Duration::from_millis(200), listener.accept());
+        assert!(nobody.await.is_err(), "something connected");
+    }
+
+    #[test]
+    fn only_torrent_files_are_read() {
+        let dir = TestDir::new("files");
+        let secret = dir.0.join("secret.txt");
+        std::fs::write(&secret, "secret").unwrap();
+        assert!(read_torrent_file(&secret).is_err());
+        assert!(read_torrent_file(&dir.0).is_err());
+        let huge = dir.0.join("huge.torrent");
+        let file = std::fs::File::create(&huge).unwrap();
+        file.set_len(MAX_TORRENT_FILE + 1).unwrap();
+        assert!(read_torrent_file(&huge).is_err());
+    }
 }

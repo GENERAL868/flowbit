@@ -1,0 +1,78 @@
+name: Fuzzing
+
+# Throws millions of broken inputs at the code that reads things from strangers: links,
+# .torrent files, subtitles and requests to the streaming server. A few minutes when
+# that code changes, and longer every week, going on from where it stopped.
+on:
+  pull_request:
+    paths:
+      - src-tauri/fuzz/**
+      - src-tauri/src/http.rs
+      - src-tauri/src/links.rs
+      - src-tauri/src/subtitles.rs
+      - src-tauri/patches/librqbit/src/safe_info.rs
+      - src-tauri/patches/librqbit/src/safe_path.rs
+      - src-tauri/patches/librqbit/src/safe_url.rs
+      - .github/workflows/fuzz.yml
+  schedule:
+    - cron: '10 2 * * 6'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [links, request, subtitles, torrent]
+    env:
+      TARGET: ${{ matrix.target }}
+      SECONDS_TO_RUN: ${{ github.event_name == 'pull_request' && 120 || 1800 }}
+    defaults:
+      run:
+        working-directory: src-tauri
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # cargo-fuzz needs the nightly compiler, for its memory checks
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: nightly
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: src-tauri/fuzz
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: src-tauri/fuzz/corpus/${{ matrix.target }}
+          key: corpus-${{ matrix.target }}-${{ github.run_id }}
+          restore-keys: corpus-${{ matrix.target }}-
+
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.13.2 --locked
+
+      - name: Fuzz
+        run: |
+          mkdir -p "fuzz/corpus/$TARGET"
+          cargo +nightly fuzz run "$TARGET" "fuzz/corpus/$TARGET" "fuzz/seeds/$TARGET" -- \
+            -max_total_time="$SECONDS_TO_RUN" -timeout=10 -rss_limit_mb=2048
+
+      # The input that broke it: `cargo fuzz run <target> <file>` shows it again
+      - if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crash-${{ matrix.target }}
+          path: src-tauri/fuzz/artifacts
+          if-no-files-found: ignore

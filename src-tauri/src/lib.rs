@@ -1,14 +1,17 @@
 #[cfg(windows)]
 mod drop;
 mod engine;
+mod fetch;
 #[cfg(windows)]
 mod handlers;
 #[cfg(target_os = "linux")]
 #[path = "handlers_linux.rs"]
 mod handlers;
+mod http;
 mod i18n;
 mod keys;
 mod library;
+mod links;
 mod media_cmds;
 mod player;
 mod posters;
@@ -793,7 +796,7 @@ fn open_args(app: &AppHandle, args: Vec<String>) {
     let sources: Vec<String> = args
         .into_iter()
         .filter(|a| !a.starts_with("--"))
-        .filter(|a| engine::is_url_like(a) || a.to_lowercase().ends_with(".torrent"))
+        .filter(|a| links::looks_like_link(a) || a.to_lowercase().ends_with(".torrent"))
         .collect();
     if sources.is_empty() {
         return;

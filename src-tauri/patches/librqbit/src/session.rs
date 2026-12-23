@@ -720,7 +720,8 @@ impl Session {
                     b
                 };
 
-                builder
+                // Flowbit patch: trackers can't lead to this computer (safe_url.rs)
+                crate::safe_url::refuse_loopback(builder)
                     .user_agent(&client_name_and_version)
                     .build()
                     .context("error building HTTP(S) client")?
@@ -1113,6 +1114,8 @@ impl Session {
                             .trackers
                             .into_iter()
                             .filter_map(|t| url::Url::parse(&t).ok())
+                            // Flowbit patch: see safe_url.rs
+                            .filter(|t| !crate::safe_url::is_loopback_url(t))
                             .collect(),
                         metadata: None,
                         name: magnet.name,
@@ -1155,13 +1158,16 @@ impl Session {
                     InternalAddResult {
                         info_hash: torrent.meta.info_hash,
                         metadata: Some(TorrentMetadata::new(
-                            torrent.meta.info.data.validate()?,
+                            // Flowbit patch: see safe_info.rs
+                            crate::safe_info::validate(torrent.meta.info.data)?,
                             torrent.torrent_bytes,
                             torrent.meta.info.raw_bytes.0,
                         )?),
                         trackers: trackers
                             .iter()
                             .filter_map(|t| url::Url::parse(t).ok())
+                            // Flowbit patch: see safe_url.rs
+                            .filter(|t| !crate::safe_url::is_loopback_url(t))
                             .collect(),
                         name: None,
                     }
@@ -1663,7 +1669,8 @@ impl Session {
                 seen,
             } => {
                 trace!(?info, "received result from DHT");
-                let info = info.validate()?;
+                // Flowbit patch: see safe_info.rs
+                let info = crate::safe_info::validate(info)?;
                 Ok(ResolveMagnetResult {
                     metadata: TorrentMetadata::new(
                         info,
