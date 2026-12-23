@@ -651,3 +651,221 @@ select.input {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+
+/* Updates: the card in the sidebar, the window, and what's new */
+.update-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 11px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: var(--accent-tint);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  cursor: pointer;
+  animation: fadein 0.3s;
+}
+
+.update-card:hover {
+  background: var(--surface-3);
+}
+
+.update-card .row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.update-card .icon {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.update-card .sub {
+  margin-inline-start: auto;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.update-card .bar {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-3);
+}
+
+.update-card .bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Room for the card, at the size the window opens with */
+.sidebar:has(.update-card) {
+  gap: 15px;
+}
+
+.modal-content.update {
+  max-width: 560px;
+}
+
+.update-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.update-head h1,
+.update-head p {
+  margin: 0;
+}
+
+.update-head p {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.update-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+
+.badge-security {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--amber-tint);
+  color: var(--amber-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.news-title {
+  margin: 0;
+  font-size: 14px;
+}
+
+.release-notes {
+  max-height: min(340px, 42vh);
+  padding: 4px 16px 14px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.release-notes section + section {
+  margin-top: 14px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.release-notes h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 14px 0 0;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.release-notes h2 span {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.release-notes h3 {
+  margin: 14px 0 6px;
+  color: var(--accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.release-notes h3.security { color: var(--amber-text); }
+.release-notes h3.fixed { color: var(--sky-text); }
+
+.release-notes ul {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.release-notes li + li {
+  margin-top: 6px;
+}
+
+.release-notes p {
+  margin: 8px 0;
+}
+
+.release-notes b {
+  color: var(--text);
+}
+
+.release-notes code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--surface-3);
+  font-size: 12px;
+}
+
+#update-state {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.update-progress .row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.modal-content .update-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.update-note .icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-text);
+}
+
+.btn.quiet {
+  margin-inline-end: auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-3);
+}
+
+.update-progress .fill {
+  background: var(--accent);
+}

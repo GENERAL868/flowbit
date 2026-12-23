@@ -65,6 +65,7 @@ Google Translate works with no setup. You can also use DeepL, LibreTranslate or 
 - **Download and upload limits**, listening port and extra trackers
 - **Stop when finished**, or keep seeding the torrents you choose
 - **Light in the tray:** about 60 MB with the window closed
+- **Updates itself** when you say so, and shows what's new first. It looks for new versions on GitHub once a day, which you can turn off
 - **Opens magnet links and `.torrent` files**, without admin rights
 
 ## Download

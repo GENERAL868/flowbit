@@ -17,6 +17,8 @@ pub struct Prefs {
     pub stop_seeding_when_done: bool,
     pub sounds: bool,
     pub notifications: bool,
+    /// Look for new versions of Flowbit once a day
+    pub check_updates: bool,
     pub sort_by_name: bool,
     /// Preferred subtitle languages for mpv, comma separated
     pub subtitle_languages: String,
@@ -60,6 +62,7 @@ impl Default for Prefs {
             stop_seeding_when_done: true,
             sounds: true,
             notifications: true,
+            check_updates: true,
             sort_by_name: true,
             subtitle_languages: "ar,ara,en,eng".into(),
             audio_languages: String::new(),

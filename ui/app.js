@@ -73,7 +73,9 @@ const ICONS = {
   subtitles: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h2M11 11h6"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   retry: '<path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5"/><path d="M20 3.5v5h-5"/>',
-  skipNext: '<path d="M18 5v14M6 6l9 6-9 6z"/>'
+  skipNext: '<path d="M18 5v14M6 6l9 6-9 6z"/>',
+  sparkle: '<path d="M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8z"/><path d="M19 3v4M17 5h4"/>',
+  shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>'
 }
 
 function icon (name, size = 18) {
@@ -282,6 +284,7 @@ function renderSidebar () {
     <div class="group"><span class="group-title">${tt('nav.folders')}</span>
       <button type="button" class="nav-item" data-action="open-downloads">${icon('folder')}${tt('nav.downloads')}</button></div>
     <div class="bottom">
+      ${updateCard()}
       ${nav('preferences', 'sliders', 'nav.preferences')}
       ${disk}
     </div>`)
@@ -973,6 +976,10 @@ function renderPreferences () {
         ${check('sounds', 'prefs.sounds', '', p.sounds)}
         ${defaultApp}
       </section>
+      <section class="pref-section"><h2>${tt('prefs.updates')}</h2>
+        ${check('checkUpdates', 'prefs.checkUpdates', 'prefs.checkUpdatesHint', p.checkUpdates)}
+        ${updatePreferences()}
+      </section>
       <section class="pref-section"><h2>${tt('prefs.downloads')}</h2>
         <div class="pref-row path-selector"><div class="text"><span class="label">${tt('prefs.location')}</span><span class="path mono" dir="ltr">${esc(p.downloadDir)}</span></div>
           <button type="button" class="btn" data-action="choose-download-dir">${tt('prefs.change')}</button></div>
@@ -1069,6 +1076,7 @@ function closeModal () {
     state.snapshot.problems = state.snapshot.problems.filter((p) => p.key !== closed.key)
     invoke('dismiss_problem', { key: closed.key })
   }
+  if (closed) updateModalClosed(closed)
   showNextProblem()
 }
 
@@ -1132,9 +1140,13 @@ function renderModal () {
         <button type="button" class="btn danger" data-action="confirm-remove-many">${tt('remove.ok')}</button></div>`
   }
   if (m.id === 'problem') body = renderProblem(m)
+  if (m.id === 'update') body = renderUpdateModal()
+  if (m.id === 'news') body = renderNews(m)
+  const wide = m.id === 'update' || m.id === 'news'
   root.innerHTML = `<div class="modal"><div class="modal-background" data-action="close-modal"></div>
-    <section class="modal-content${m.id === 'problem' ? ' problem' : ''}" role="${m.id === 'problem' ? 'alertdialog' : 'dialog'}" aria-modal="true"${m.id === 'problem' ? ' aria-labelledby="problem-title" aria-describedby="problem-text"' : ''}>${body}</section></div>`
-  if (m.id === 'problem') root.querySelector('.modal-actions .btn:last-child').focus()
+    <section class="modal-content${m.id === 'problem' ? ' problem' : wide ? ' update' : ''}" role="${m.id === 'problem' ? 'alertdialog' : 'dialog'}" aria-modal="true"${m.id === 'problem' ? ' aria-labelledby="problem-title" aria-describedby="problem-text"' : wide ? ' aria-labelledby="update-title"' : ''}>${body}</section></div>`
+  if (m.id === 'update') renderUpdateState()
+  if (m.id === 'problem' || m.id === 'news') root.querySelector('.modal-actions .btn:last-child').focus()
 
   const input = $('magnet-input')
   if (input) {
@@ -1280,6 +1292,9 @@ async function refresh () {
   const m = state.modal
   if (m && m.key && !state.snapshot.problems.some((p) => p.key === m.key)) closeModal()
   else showNextProblem()
+  if (m && m.id === 'update') renderUpdateState()
+  await showNews()
+  askToUpdate()
 }
 
 async function addSource (source) {
@@ -1391,6 +1406,11 @@ function handleAction (el, event) {
 
   // Clicks inside the action buttons shouldn't also toggle the file list
   if (action !== 'menu' && state.menu !== null && !el.closest('.menu')) state.menu = null
+
+  if (/^(update|news)-/.test(action)) {
+    handleUpdateAction(action).catch(showError)
+    return
+  }
 
   switch (action) {
     case 'filter':

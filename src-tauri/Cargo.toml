@@ -7,7 +7,7 @@ license = "MIT"
 repository = "https://github.com/GENERAL868/flowbit"
 homepage = "https://github.com/GENERAL868/flowbit"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.90"
 
 [lib]
 name = "flowbit_lib"
@@ -23,6 +23,9 @@ tauri-plugin-dialog = "=2.8.4"
 tauri-plugin-opener = "=2.7.3"
 tauri-plugin-autostart = "=2.7.0"
 tauri-plugin-notification = "=2.8.1"
+# No "zip": updates are the installer and the AppImage themselves
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
+semver = { version = "1", features = ["serde"] }
 # rust-tls: SHA-1 from ring instead of the unmaintained crypto-hash crate
 librqbit = { version = "=9.0.1", default-features = false, features = ["rust-tls"] }
 tokio = { version = "=1.54.2", features = ["rt-multi-thread", "macros", "sync", "time", "net", "process", "fs", "io-util"] }

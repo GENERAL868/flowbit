@@ -43,6 +43,7 @@ What a malicious torrent, magnet link or website could do, and what stops it:
 | A broken torrent, from a file or from the peers of a magnet link, that stops the app | Sizes are checked before the engine calculates with them (`patches/librqbit/src/safe_info.rs`) |
 | Dropping a file by mistake shares it publicly at once | Sharing dropped files and folders asks first |
 | Pasted text or the `add` command reading any local file | Only magnet links, http(s) links, info hashes, and `.torrent` files up to 20 MB |
+| A fake or changed update, or an old version with a known hole offered as a new one | Updates come over HTTPS and are signed for their exact version; the signature is checked after the download and again before installing. Nothing is installed without asking |
 | Torrent and file names in the window (HTML injection) | Everything from torrents is escaped; the CSP allows no inline scripts; the window may only listen to events and only navigate inside the app |
 | API keys for translation services | Encrypted with Windows DPAPI for your account (on Linux, a file with mode 0600), sent only to their own service over HTTPS, never sent back to the window |
 
