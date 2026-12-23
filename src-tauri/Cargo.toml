@@ -1,6 +1,6 @@
 [package]
 name = "flowbit"
-version = "0.2.0"
+version = "0.2.1"
 description = "Streaming torrent client"
 authors = ["Flowbit contributors"]
 license = "MIT"
