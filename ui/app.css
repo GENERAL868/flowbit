@@ -100,6 +100,101 @@ body {
   margin-top: 1px;
 }
 
+/* Links still being opened */
+.torrent.pending .torrent-row {
+  cursor: default;
+}
+
+.torrent.pending .poster {
+  color: var(--text-3);
+}
+
+/* A torrent that was added again */
+.torrent.highlight {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+.torrent-meta .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.modal-content p.field-error {
+  margin: 0;
+  color: var(--coral-text);
+  font-size: 13px;
+}
+
+.input.invalid {
+  border-color: var(--coral);
+}
+
+/* What went wrong */
+.modal-content.problem {
+  max-width: 480px;
+}
+
+.problem-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.problem-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--coral-tint);
+  color: var(--coral-text);
+}
+
+.problem-icon.waiting {
+  background: var(--amber-tint);
+  color: var(--amber-text);
+}
+
+.modal-content .problem-about {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.problem details {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.problem summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.problem pre {
+  max-height: 140px;
+  margin: 10px 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  user-select: text;
+}
+
 .modal-content .check-row,
 .bulk-bar .check-row {
   display: flex;

@@ -16,8 +16,10 @@ use librqbit::{
 use serde::Serialize;
 
 use crate::{
+    errors::{coded, download_error, UserError},
     fetch::{self, Fetched},
     links::{self, Link, LinkError},
+    pending::Pending,
     prefs::Prefs,
     stream_server::StreamServer,
 };
@@ -41,6 +43,17 @@ pub struct Engine {
     pub stream: Arc<StreamServer>,
     /// Taken by start_streaming(), once the engine is in an Arc
     stream_listener: Mutex<Option<tokio::net::TcpListener>>,
+    /// Links being opened
+    pub pending: Pending,
+    /// Info hashes of torrents that only have sources librqbit can't use
+    web_only: Mutex<HashSet<String>>,
+}
+
+/// A torrent that was added, or was already in the list
+#[derive(Debug, Clone, Copy, Serialize)]
+pub struct Added {
+    pub id: usize,
+    pub existing: bool,
 }
 
 impl Engine {
@@ -90,6 +103,8 @@ impl Engine {
             session,
             stream: Arc::new(stream),
             stream_listener: Mutex::new(Some(listener)),
+            pending: Pending::default(),
+            web_only: Mutex::default(),
         })
     }
 
@@ -116,38 +131,84 @@ impl Engine {
         session.ratelimits.set_upload_bps(limits.upload_bps);
     }
 
-    /// Adds a magnet link, info hash, URL or .torrent file path
-    pub async fn add(&self, source: &str, output_folder: Option<String>) -> anyhow::Result<usize> {
-        let add = match links::parse(source) {
-            Ok(Link::Magnet(magnet)) => AddTorrent::from_url(magnet),
-            Ok(Link::Web(url)) => match fetch::torrent(url).await? {
-                Fetched::File(bytes) => AddTorrent::from_bytes(bytes),
-                Fetched::Magnet(magnet) => match links::parse(&magnet)? {
-                    Link::Magnet(magnet) => AddTorrent::from_url(magnet),
-                    Link::Web(_) => anyhow::bail!("not a magnet link"),
-                },
-            },
+    /// Adds a magnet link, info hash, URL or .torrent file path. Links are listed in
+    /// `pending` until they're open.
+    pub async fn add(&self, source: &str, output_folder: Option<String>) -> anyhow::Result<Added> {
+        let link = match links::parse(source) {
             Err(LinkError::NotALink) => {
-                AddTorrent::from_bytes(read_torrent_file(Path::new(source.trim()))?)
+                let bytes = read_torrent_file(Path::new(source.trim()))?;
+                return self.add_file(bytes, output_folder).await;
             }
-            Err(err) => return Err(err.into()),
+            link => link?,
         };
-        self.add_torrent(add, output_folder).await
+        if let Some(added) = self.find(&link) {
+            return Ok(added);
+        }
+        let pending = self.pending.start(&link, source)?;
+        pending.run(self.open_link(link, output_folder)).await
     }
 
-    pub async fn add_bytes(&self, bytes: Vec<u8>) -> anyhow::Result<usize> {
-        anyhow::ensure!(
-            bytes.len() as u64 <= MAX_TORRENT_FILE,
-            "not a valid .torrent file"
-        );
-        self.add_torrent(AddTorrent::from_bytes(bytes), None).await
+    async fn open_link(&self, link: Link, output_folder: Option<String>) -> anyhow::Result<Added> {
+        let magnet = match link {
+            Link::Magnet(magnet) => magnet,
+            Link::Web(url) => match fetch::torrent(url).await? {
+                Fetched::File(bytes) => return self.add_file(bytes, output_folder).await,
+                Fetched::Magnet(magnet) => match links::parse(&magnet)? {
+                    Link::Magnet(magnet) => magnet,
+                    Link::Web(_) => return Err(LinkError::BadMagnet.into()),
+                },
+            },
+        };
+        self.add_torrent(AddTorrent::from_url(magnet), output_folder)
+            .await
+    }
+
+    /// The torrent a magnet link is for, if it's in the list
+    fn find(&self, link: &Link) -> Option<Added> {
+        let Link::Magnet(magnet) = link else {
+            return None;
+        };
+        let hash = librqbit::Magnet::parse(magnet).ok()?.as_id20()?;
+        let handle = self.session().get(TorrentIdOrHash::Hash(hash))?;
+        Some(Added {
+            id: handle.id(),
+            existing: true,
+        })
+    }
+
+    pub async fn add_bytes(&self, bytes: Vec<u8>) -> anyhow::Result<Added> {
+        if bytes.len() as u64 > MAX_TORRENT_FILE {
+            return Err(coded("too-big", "the file is too big for a .torrent"));
+        }
+        self.add_file(bytes, None).await
+    }
+
+    async fn add_file(
+        &self,
+        bytes: Vec<u8>,
+        output_folder: Option<String>,
+    ) -> anyhow::Result<Added> {
+        let web_only = check_torrent(&bytes)?;
+        let added = self
+            .add_torrent(AddTorrent::from_bytes(bytes), output_folder)
+            .await?;
+        if web_only {
+            let hash = self.handle(added.id)?.info_hash().as_string();
+            self.web_only.lock().unwrap().insert(hash);
+        }
+        Ok(added)
+    }
+
+    /// Whether a torrent only has sources Flowbit can't use, see links::is_web_only
+    pub fn is_web_only(&self, info_hash: &str) -> bool {
+        self.web_only.lock().unwrap().contains(info_hash)
     }
 
     async fn add_torrent(
         &self,
         add: AddTorrent<'_>,
         output_folder: Option<String>,
-    ) -> anyhow::Result<usize> {
+    ) -> anyhow::Result<Added> {
         self.add_with(
             add,
             AddTorrentOptions {
@@ -164,10 +225,14 @@ impl Engine {
         &self,
         add: AddTorrent<'_>,
         opts: AddTorrentOptions,
-    ) -> anyhow::Result<usize> {
+    ) -> anyhow::Result<Added> {
         let response = self.session().add_torrent(add, Some(opts)).await?;
         match response {
-            AddTorrentResponse::Added(id, _) | AddTorrentResponse::AlreadyManaged(id, _) => Ok(id),
+            AddTorrentResponse::Added(id, _) => Ok(Added {
+                id,
+                existing: false,
+            }),
+            AddTorrentResponse::AlreadyManaged(id, _) => Ok(Added { id, existing: true }),
             AddTorrentResponse::ListOnly(_) => anyhow::bail!("torrent wasn't added"),
         }
     }
@@ -200,7 +265,9 @@ impl Engine {
 
     pub async fn resume(&self, id: usize) -> anyhow::Result<()> {
         let handle = self.handle(id)?;
-        if handle.is_paused() {
+        // A torrent that stopped with an error starts over, checking its files first
+        let failed = matches!(handle.stats().state, TorrentStatsState::Error);
+        if handle.is_paused() || failed {
             self.session().unpause(&handle).await?;
         }
         Ok(())
@@ -320,14 +387,47 @@ pub fn read_torrent_file(path: &Path) -> anyhow::Result<Vec<u8>> {
     let is_torrent = path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("torrent"));
-    anyhow::ensure!(is_torrent, "not a magnet link, URL or .torrent file");
-    let meta =
-        std::fs::metadata(path).with_context(|| format!("couldn't read {}", path.display()))?;
-    anyhow::ensure!(
-        meta.is_file() && meta.len() <= MAX_TORRENT_FILE,
-        "not a valid .torrent file"
-    );
-    Ok(std::fs::read(path)?)
+    if !is_torrent {
+        return Err(LinkError::NotALink.into());
+    }
+    let unreadable = |e: std::io::Error| match e.kind() {
+        std::io::ErrorKind::NotFound => coded("file-missing", e.to_string()),
+        _ => anyhow::Error::new(e).context("couldn't read the .torrent file"),
+    };
+    let meta = std::fs::metadata(path).map_err(unreadable)?;
+    if !meta.is_file() {
+        return Err(coded("bad-torrent", "not a file"));
+    }
+    if meta.len() > MAX_TORRENT_FILE {
+        return Err(coded("too-big", "the file is too big for a .torrent"));
+    }
+    std::fs::read(path).map_err(unreadable)
+}
+
+/// Says what's wrong with a .torrent file the engine couldn't read. Returns whether it
+/// only has sources Flowbit can't use.
+fn check_torrent(bytes: &[u8]) -> anyhow::Result<bool> {
+    let contains = |text: &str| bytes.windows(text.len()).any(|w| w == text.as_bytes());
+    let start = String::from_utf8_lossy(&bytes[..bytes.len().min(64)]);
+    let start = start.trim_start_matches('\u{feff}').trim_start();
+    if start.starts_with('<') {
+        return Err(coded("web-page", "a web page, not a .torrent file"));
+    }
+    match librqbit::torrent_from_bytes(bytes) {
+        Ok(torrent) => {
+            let trackers: Vec<String> = torrent
+                .iter_announce()
+                .map(|t| String::from_utf8_lossy(t.as_ref()).into_owned())
+                .collect();
+            let web_seeds = contains("8:url-list") || contains("9:httpseeds");
+            Ok(links::only_for_the_web(&trackers, web_seeds))
+        }
+        Err(_) if contains("12:meta versioni2e") => Err(LinkError::V2Only.into()),
+        Err(e) => Err(coded(
+            "bad-torrent",
+            format!("not a valid .torrent file: {e}"),
+        )),
+    }
 }
 
 /// The streaming server's secret, kept in the data folder so stream URLs stay the same
@@ -345,7 +445,7 @@ fn stream_secret(data_dir: &Path) -> String {
 }
 
 /// What the torrent list shows for each torrent
-#[derive(Serialize)]
+#[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TorrentView {
     pub id: usize,
@@ -354,7 +454,7 @@ pub struct TorrentView {
     pub output_folder: String,
     /// "initializing", "live", "paused" or "error"
     pub state: &'static str,
-    pub error: Option<String>,
+    pub error: Option<UserError>,
     pub finished: bool,
     pub progress_bytes: u64,
     pub total_bytes: u64,
@@ -420,7 +520,7 @@ impl TorrentView {
             name: handle.name(),
             output_folder: handle.output_folder().to_string_lossy().into_owned(),
             state,
-            error: stats.error.clone(),
+            error: stats.error.as_deref().map(download_error),
             finished,
             progress_bytes,
             total_bytes,
@@ -501,6 +601,8 @@ impl Engine {
             session,
             stream: Arc::new(stream),
             stream_listener: Mutex::new(None),
+            pending: Pending::default(),
+            web_only: Mutex::default(),
         }
     }
 
@@ -592,7 +694,7 @@ mod tests {
                     ..Default::default()
                 };
                 // Refusing the torrent is fine too
-                let Ok(id) = engine.add_with(add, opts).await else {
+                let Ok(Added { id, .. }) = engine.add_with(add, opts).await else {
                     continue;
                 };
                 added += 1;
@@ -641,5 +743,87 @@ mod tests {
         let file = std::fs::File::create(&huge).unwrap();
         file.set_len(MAX_TORRENT_FILE + 1).unwrap();
         assert!(read_torrent_file(&huge).is_err());
+    }
+
+    fn code<T: std::fmt::Debug>(result: anyhow::Result<T>) -> &'static str {
+        UserError::from(result.unwrap_err()).code
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn files_that_cant_be_added_say_why() {
+        let dir = TestDir::new("bad");
+        let engine = Engine::offline(&dir.0).await;
+        let v2 = b"d4:infod9:file treede12:meta versioni2e4:name1:a12:piece lengthi16384eee";
+        for (bytes, expected) in [
+            (&b"<!doctype html><html>"[..], "web-page"),
+            (b"\xef\xbb\xbf\r\n <html>", "web-page"),
+            (b"", "bad-torrent"),
+            (b"d4:info", "bad-torrent"),
+            (b"not a torrent", "bad-torrent"),
+            (v2, "v2-only"),
+        ] {
+            assert_eq!(code(engine.add_bytes(bytes.to_vec()).await), expected);
+        }
+        let huge = vec![0; MAX_TORRENT_FILE as usize + 1];
+        assert_eq!(code(engine.add_bytes(huge).await), "too-big");
+        let missing = dir.0.join("missing.torrent");
+        let missing = missing.to_string_lossy();
+        assert_eq!(code(engine.add(&missing, None).await), "file-missing");
+        assert_eq!(code(engine.add("hello", None).await), "not-a-link");
+        assert!(engine.list().is_empty());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_torrent_already_in_the_list_is_found() {
+        let dir = TestDir::new("twice");
+        let engine = Engine::offline(&dir.0).await;
+        let bytes = torrent("show", &[&["a.mkv"], &["b.mkv"]]);
+        let first = engine.add_bytes(bytes.clone()).await.unwrap();
+        assert!(!first.existing);
+        let again = engine.add_bytes(bytes).await.unwrap();
+        assert!(again.existing && again.id == first.id);
+        let hash = engine.handle(first.id).unwrap().info_hash().as_string();
+        let magnet = format!("magnet:?xt=urn:btih:{hash}&dn=other");
+        let again = engine.add(&magnet, None).await.unwrap();
+        assert!(again.existing && again.id == first.id);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_magnet_nobody_answers_is_listed_and_can_be_cancelled() {
+        let dir = TestDir::new("pending");
+        // A peer that never says anything
+        let engine = Arc::new(Engine::offline(&dir.0).await);
+        let silent = Link::Magnet(format!("magnet:?xt=urn:btih:{}&dn=Show", "a".repeat(40)));
+        let task = {
+            let (engine, silent) = (engine.clone(), silent.clone());
+            tokio::spawn(async move {
+                let pending = engine.pending.start(&silent, "").unwrap();
+                pending
+                    .run(std::future::pending::<anyhow::Result<()>>())
+                    .await
+            })
+        };
+        while engine.pending.list().is_empty() {
+            tokio::task::yield_now().await;
+        }
+        let listed = engine.pending.list();
+        assert_eq!((listed.len(), listed[0].name.as_str()), (1, "Show"));
+        let again = format!("magnet:?xt=urn:btih:{}", "A".repeat(40));
+        assert_eq!(code(engine.add(&again, None).await), "already-adding");
+        engine.pending.cancel(listed[0].id);
+        assert_eq!(code(task.await.unwrap()), "cancelled");
+        assert!(engine.pending.list().is_empty());
+    }
+
+    #[test]
+    fn torrents_made_for_the_web() {
+        let with = |extra: &str| {
+            let mut bytes = format!("d{extra}").into_bytes();
+            bytes.extend_from_slice(&torrent("a", &[&["b"]])[1..]);
+            check_torrent(&bytes).unwrap()
+        };
+        assert!(!with(""));
+        assert!(with("8:announce15:wss://a.example"));
+        assert!(!with("8:announce18:udp://a.example:80"));
     }
 }

@@ -1,6 +1,7 @@
 #[cfg(windows)]
 mod drop;
 mod engine;
+mod errors;
 mod fetch;
 #[cfg(windows)]
 mod handlers;
@@ -13,18 +14,20 @@ mod keys;
 mod library;
 mod links;
 mod media_cmds;
+mod pending;
 mod player;
 mod posters;
 mod prefs;
+mod problems;
 mod stream_server;
 mod subtitles;
 mod translate;
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{atomic::AtomicBool, Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use serde::Serialize;
@@ -38,10 +41,15 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
-use engine::{Engine, FileView, TorrentView};
+use engine::{Added, Engine, FileView, TorrentView};
+use errors::UserError;
+use pending::PendingView;
 use prefs::Prefs;
+use problems::{Problem, Problems};
 
 type CmdResult<T> = Result<T, String>;
+/// For commands that add torrents: the window has a text for each of these errors
+type AddResult<T> = Result<T, UserError>;
 
 struct AppState {
     data_dir: PathBuf,
@@ -52,6 +60,7 @@ struct AppState {
     library: library::Library,
     keys: keys::KeyStore,
     translate_cancel: AtomicBool,
+    problems: Problems,
 }
 
 impl AppState {
@@ -126,6 +135,10 @@ fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
 #[serde(rename_all = "camelCase")]
 struct Snapshot {
     torrents: Vec<TorrentView>,
+    /// Links still being opened
+    pending: Vec<PendingView>,
+    /// What went wrong and the user hasn't seen yet
+    problems: Vec<Problem>,
     down_speed: u64,
     up_speed: u64,
     listen_port: Option<u16>,
@@ -145,6 +158,8 @@ async fn snapshot(state: State<'_, AppState>) -> CmdResult<Snapshot> {
     let disk = disk_space(Path::new(&state.prefs().download_dir));
     Ok(Snapshot {
         torrents,
+        pending: engine.pending.list(),
+        problems: state.problems.open(),
         down_speed,
         up_speed,
         listen_port: engine.listen_port(),
@@ -159,38 +174,81 @@ async fn files(state: State<'_, AppState>, id: usize) -> CmdResult<Vec<FileView>
 }
 
 #[tauri::command]
-async fn add(state: State<'_, AppState>, source: String) -> CmdResult<usize> {
-    state.engine().await?.add(&source, None).await.map_err(err)
-}
-
-/// Dropped or chosen paths: .torrent files are added, anything else is shared
-#[tauri::command]
-async fn add_paths(state: State<'_, AppState>, paths: Vec<String>) -> CmdResult<Vec<usize>> {
+async fn add(state: State<'_, AppState>, source: String) -> AddResult<Added> {
     let engine = state.engine().await?;
-    let mut ids = Vec::new();
-    for path in paths {
-        let id = if path.to_lowercase().ends_with(".torrent") {
-            engine.add(&path, None).await.map_err(err)?
-        } else {
-            let id = engine.create(Path::new(&path)).await.map_err(err)?.0;
-            mark_shared(&state, &engine, id);
-            id
-        };
-        ids.push(id);
+    let added = engine.add(&source, None).await;
+    added.map_err(|e| UserError::from(e).about(&source))
+}
+
+/// What's wrong with a link, before adding it: the code of a problem, or nothing
+#[tauri::command]
+fn check_link(source: String) -> Option<&'static str> {
+    let is_file = source.trim().to_lowercase().ends_with(".torrent");
+    match links::parse(&source) {
+        Err(links::LinkError::NotALink) if is_file => None,
+        Err(e) => Some(UserError::from(anyhow::Error::new(e)).code),
+        Ok(_) => None,
     }
-    Ok(ids)
+}
+
+/// Stops opening a link
+#[tauri::command]
+async fn cancel_add(state: State<'_, AppState>, id: u64) -> CmdResult<()> {
+    state.engine().await?.pending.cancel(id);
+    Ok(())
 }
 
 #[tauri::command]
-async fn add_bytes(state: State<'_, AppState>, bytes: Vec<u8>) -> CmdResult<usize> {
-    state.engine().await?.add_bytes(bytes).await.map_err(err)
+fn dismiss_problem(state: State<'_, AppState>, key: String) {
+    state.problems.dismiss(&key);
+}
+
+#[derive(Serialize)]
+struct AddedMany {
+    added: Vec<Added>,
+    failed: Vec<UserError>,
+}
+
+/// Dropped or chosen paths: .torrent files are added, anything else is shared. One that
+/// fails doesn't stop the others.
+#[tauri::command]
+async fn add_paths(state: State<'_, AppState>, paths: Vec<String>) -> AddResult<AddedMany> {
+    let engine = state.engine().await?;
+    let mut result = AddedMany {
+        added: Vec::new(),
+        failed: Vec::new(),
+    };
+    for path in paths {
+        let added = if path.to_lowercase().ends_with(".torrent") {
+            engine.add(&path, None).await.map_err(UserError::from)
+        } else {
+            let shared = engine.create(Path::new(&path)).await;
+            shared.map_err(UserError::sharing).map(|(id, _)| {
+                mark_shared(&state, &engine, id);
+                Added {
+                    id,
+                    existing: false,
+                }
+            })
+        };
+        match added {
+            Ok(added) => result.added.push(added),
+            Err(e) => result.failed.push(e.about(&path)),
+        }
+    }
+    Ok(result)
+}
+
+#[tauri::command]
+async fn add_bytes(state: State<'_, AppState>, bytes: Vec<u8>) -> AddResult<Added> {
+    Ok(state.engine().await?.add_bytes(bytes).await?)
 }
 
 #[tauri::command]
 async fn choose_torrent_file(
     app: AppHandle,
     state: State<'_, AppState>,
-) -> CmdResult<Option<usize>> {
+) -> AddResult<Option<Added>> {
     let lang = state.lang();
     let picked = app
         .dialog()
@@ -201,12 +259,9 @@ async fn choose_torrent_file(
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
         return Ok(None);
     };
-    let engine = state.engine().await?;
-    engine
-        .add(&path.to_string_lossy(), None)
-        .await
-        .map(Some)
-        .map_err(err)
+    let path = path.to_string_lossy();
+    let added = state.engine().await?.add(&path, None).await;
+    added.map(Some).map_err(|e| UserError::from(e).about(&path))
 }
 
 /// Shares a folder or a file: creates a torrent and seeds it from where it is
@@ -215,7 +270,7 @@ async fn create_torrent(
     app: AppHandle,
     state: State<'_, AppState>,
     folder: bool,
-) -> CmdResult<Option<String>> {
+) -> AddResult<Option<String>> {
     let lang = state.lang();
     let dialog = app.dialog().file().set_title(i18n::t(
         lang,
@@ -234,7 +289,10 @@ async fn create_torrent(
         return Ok(None);
     };
     let engine = state.engine().await?;
-    let (id, magnet) = engine.create(&path).await.map_err(err)?;
+    let (id, magnet) = engine
+        .create(&path)
+        .await
+        .map_err(|e| UserError::sharing(e).about(&path.to_string_lossy()))?;
     mark_shared(&state, &engine, id);
     Ok(Some(magnet))
 }
@@ -273,6 +331,11 @@ async fn resume(state: State<'_, AppState>, id: usize) -> CmdResult<()> {
     // Resuming a finished torrent means "start seeding": keep it that way
     if let Some(t) = engine.list().into_iter().find(|t| t.id == id && t.finished) {
         state.library.set_seeding(&t.info_hash, true);
+    }
+    // If it stops with the same error again, that's worth saying again
+    if let Ok(handle) = engine.handle(id) {
+        let hash = handle.info_hash().as_string();
+        state.problems.solved(&stopped_key(&hash));
     }
     engine.resume(id).await.map_err(err)
 }
@@ -647,6 +710,7 @@ pub fn run() {
                 prefs: Mutex::new(prefs),
                 engine: tokio::sync::OnceCell::new(),
                 translate_cancel: AtomicBool::new(false),
+                problems: Problems::default(),
             });
 
             build_tray(app.handle())?;
@@ -687,6 +751,9 @@ pub fn run() {
             snapshot,
             files,
             add,
+            check_link,
+            cancel_add,
+            dismiss_problem,
             add_paths,
             add_bytes,
             choose_torrent_file,
@@ -808,10 +875,25 @@ fn open_args(app: &AppHandle, args: Vec<String>) {
             return;
         };
         for source in sources {
-            match engine.add(&source, None).await {
-                Ok(id) => app.emit("torrent-added", id).ok(),
-                Err(e) => app.emit("error", format!("{e:#}")).ok(),
-            };
+            match engine.add(&source, None).await.map_err(UserError::from) {
+                Ok(added) => {
+                    app.emit("torrent-added", added).ok();
+                }
+                Err(e) if matches!(e.code, "cancelled" | "already-adding") => {}
+                Err(e) => {
+                    // Opening it again is a new try
+                    let key = format!("add:{source}");
+                    state.problems.solved(&key);
+                    let problem = Problem {
+                        key,
+                        error: e.about(&source),
+                        name: None,
+                        torrent: None,
+                        pending: None,
+                    };
+                    report(&app, problem, "notify.addFailed");
+                }
+            }
         }
     });
 }
@@ -837,11 +919,143 @@ impl FinishNotices {
     }
 }
 
+fn stopped_key(info_hash: &str) -> String {
+    format!("stopped:{info_hash}")
+}
+
+/// Keeps a problem for the window to show. With no window on the screen, a notification
+/// says so too.
+fn report(app: &AppHandle, problem: Problem, title: &str) {
+    let state = app.state::<AppState>();
+    let name = problem.name.clone();
+    let body = name.or_else(|| problem.error.source.clone());
+    if !state.problems.report(problem) {
+        return;
+    }
+    let on_screen = app
+        .get_webview_window("main")
+        .is_some_and(|w| w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false));
+    if !on_screen && state.prefs().notifications {
+        app.notification()
+            .builder()
+            .title(i18n::t(state.lang(), title))
+            .body(body.unwrap_or_default())
+            .show()
+            .ok();
+    }
+}
+
+/// How long nobody may answer before we say so
+const QUIET_LIMIT: Duration = Duration::from_secs(3 * 60);
+
+/// Finds downloads that stopped with an error, and new torrents nobody shares
+#[derive(Default)]
+struct TroubleWatch {
+    /// Torrents added in this run that haven't met anyone yet, and since when
+    quiet: HashMap<String, Instant>,
+    /// Torrents that don't need watching for peers: met some, or came from an earlier run
+    fine: HashSet<String>,
+    /// Links that were still opening the last time
+    pending: HashSet<u64>,
+}
+
+impl TroubleWatch {
+    fn check(&mut self, app: &AppHandle, engine: &Engine, torrents: &[TorrentView]) {
+        let state = app.state::<AppState>();
+        for t in torrents {
+            let key = stopped_key(&t.info_hash);
+            match &t.error {
+                Some(error) => report(
+                    app,
+                    Problem {
+                        key,
+                        error: error.clone(),
+                        name: t.name.clone(),
+                        torrent: Some(t.id),
+                        pending: None,
+                    },
+                    "notify.stopped",
+                ),
+                None => state.problems.solved(&key),
+            }
+            let key = format!("quiet:{}", t.info_hash);
+            if self.is_quiet(t, Instant::now()) {
+                let web_only = engine.is_web_only(&t.info_hash);
+                let problem = Problem {
+                    key,
+                    error: nobody_shares(web_only),
+                    name: t.name.clone(),
+                    torrent: Some(t.id),
+                    pending: None,
+                };
+                report(app, problem, "notify.nobody");
+            } else {
+                state.problems.solved(&key);
+            }
+        }
+        let known: HashSet<&String> = torrents.iter().map(|t| &t.info_hash).collect();
+        self.quiet.retain(|hash, _| known.contains(hash));
+        self.fine.retain(|hash| known.contains(hash));
+
+        let pending = engine.pending.list();
+        for p in &pending {
+            if p.magnet && p.seconds >= QUIET_LIMIT.as_secs() {
+                let problem = Problem {
+                    key: format!("pending:{}", p.id),
+                    error: nobody_shares(p.web_only),
+                    name: Some(p.name.clone()),
+                    torrent: None,
+                    pending: Some(p.id),
+                };
+                report(app, problem, "notify.nobody");
+            }
+        }
+        let now: HashSet<u64> = pending.iter().map(|p| p.id).collect();
+        for id in self.pending.difference(&now) {
+            state.problems.solved(&format!("pending:{id}"));
+        }
+        self.pending = now;
+    }
+
+    /// A download that has been running for a while and never met a peer. Time spent
+    /// paused doesn't count.
+    fn is_quiet(&mut self, t: &TorrentView, now: Instant) -> bool {
+        if self.fine.contains(&t.info_hash) {
+            return false;
+        }
+        if t.peers > 0 || t.progress_bytes > 0 || t.finished {
+            self.quiet.remove(&t.info_hash);
+            self.fine.insert(t.info_hash.clone());
+            return false;
+        }
+        if t.state != "live" {
+            self.quiet.remove(&t.info_hash);
+            return false;
+        }
+        let since = *self.quiet.entry(t.info_hash.clone()).or_insert(now);
+        now.duration_since(since) >= QUIET_LIMIT
+    }
+}
+
+fn nobody_shares(web_only: bool) -> UserError {
+    let (code, detail) = if web_only {
+        ("web-only", "no peers; only WebRTC trackers or web seeds")
+    } else {
+        ("no-peers", "no peers")
+    };
+    UserError {
+        code,
+        detail: detail.to_owned(),
+        source: None,
+    }
+}
+
 /// Notifies when downloads finish, pauses them if they shouldn't seed, and keeps
 /// the tray tooltip's speeds current
 async fn watch_torrents(app: AppHandle) {
     let mut finished: HashSet<String> = HashSet::new();
     let mut notices = FinishNotices::default();
+    let mut trouble = TroubleWatch::default();
     let mut first = true;
     let mut last_count = 0;
     loop {
@@ -853,7 +1067,9 @@ async fn watch_torrents(app: AppHandle) {
         let prefs = state.prefs();
         if first {
             notices.restored = torrents.iter().map(|t| t.info_hash.clone()).collect();
+            trouble.fine = notices.restored.clone();
         }
+        trouble.check(&app, &engine, &torrents);
         for t in &torrents {
             notices.observe(&t.info_hash, t.state, t.finished);
             if t.state == "live" && stops_when_done(&state, &prefs, t) {
@@ -1145,5 +1361,31 @@ mod tests {
         let mut notices = restored();
         notices.observe("b", "live", true);
         assert!(notices.downloaded_now("b"));
+    }
+
+    fn torrent(state: &'static str, peers: u32) -> TorrentView {
+        TorrentView {
+            state,
+            peers,
+            info_hash: "a".to_owned(),
+            total_bytes: 100,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_download_nobody_shares_is_noticed_after_a_while() {
+        let mut watch = TroubleWatch::default();
+        let start = Instant::now();
+        let at = |minutes: u64| start + Duration::from_secs(minutes * 60);
+        assert!(!watch.is_quiet(&torrent("live", 0), at(0)));
+        assert!(!watch.is_quiet(&torrent("live", 0), at(2)));
+        // Paused: it starts counting again
+        assert!(!watch.is_quiet(&torrent("paused", 0), at(3)));
+        assert!(!watch.is_quiet(&torrent("live", 0), at(4)));
+        assert!(watch.is_quiet(&torrent("live", 0), at(7)));
+        // Somebody came: it's fine from then on, also when they leave
+        assert!(!watch.is_quiet(&torrent("live", 1), at(8)));
+        assert!(!watch.is_quiet(&torrent("live", 0), at(20)));
     }
 }

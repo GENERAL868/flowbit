@@ -27,6 +27,7 @@ const state = {
   engineError: null,
   posters: {}, // info hash -> true once its CSS class exists
   posterPending: new Set(),
+  highlight: null, // id of a torrent that was added again, to point it out
   library: null, // items from library_items
   libFilter: 'all',
   libSearch: '',
@@ -71,6 +72,7 @@ const ICONS = {
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4-2.5z"/>',
   subtitles: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15h4M13 15h4M7 11h2M11 11h6"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  retry: '<path d="M20 12a8 8 0 1 1-2.3-5.6L20 8.5"/><path d="M20 3.5v5h-5"/>',
   skipNext: '<path d="M18 5v14M6 6l9 6-9 6z"/>'
 }
 
@@ -308,16 +310,18 @@ function renderHome () {
     ? `<div class="notice" role="alert">${icon('alert')}<div><p>${tt('home.engineError')} <span class="mono">${esc(state.engineError)}</span></p></div></div>`
     : '')
 
+  const pending = visiblePending()
+
   let html
   if (!state.snapshot && !state.engineError) {
     html = `<div class="loading">${tt('home.starting')}</div>`
-  } else if (!torrents.length) {
+  } else if (!torrents.length && !pending.length) {
     const message = state.search
       ? tt('home.noMatch', { query: state.search })
       : state.filter === 'all' ? tt('home.empty') : tt('home.emptyFilter')
     html = `<div class="empty"><strong>${message}</strong><span>${tt('home.emptyHint')}</span></div>`
   } else {
-    html = `${renderBulkBar(torrents)}<ul class="torrent-list">${torrents.map(renderTorrent).join('')}</ul>`
+    html = `${torrents.length ? renderBulkBar(torrents) : ''}<ul class="torrent-list">${pending.map(renderPending).join('')}${torrents.map(renderTorrent).join('')}</ul>`
   }
   setHTML($('list'), html)
 
@@ -345,6 +349,26 @@ function renderBulkBar (torrents) {
   </div>`
 }
 
+// Links still being opened, at the top of the list
+function visiblePending () {
+  if (!state.snapshot || (state.filter !== 'all' && state.filter !== 'downloading')) return []
+  const search = state.search.trim().toLowerCase()
+  return state.snapshot.pending.filter((p) => !search || p.name.toLowerCase().includes(search))
+}
+
+function renderPending (p) {
+  return `<li class="torrent pending">
+    <div class="torrent-row">
+      <div class="poster" aria-hidden="true">${icon('link')}</div>
+      <div class="torrent-info">
+        <div class="torrent-name"><span class="name ellipsis" title="${esc(p.name)}">${esc(p.name)}</span><span class="chip downloading">${tt(p.magnet ? 'status.info' : 'status.opening')}</span></div>
+        <span class="torrent-meta">${tt(p.magnet ? 'pending.magnet' : 'pending.web')}</span>
+      </div>
+      <div class="torrent-actions"><button type="button" class="btn small" data-action="cancel-add" data-pending="${p.id}">${tt('common.cancel')}</button></div>
+    </div>
+  </li>`
+}
+
 // Torrents already drawn once, so only new ones fade in
 const seenTorrents = new Set()
 
@@ -357,7 +381,7 @@ function renderTorrent (t) {
 
   const meta = []
   if (t.error) {
-    meta.push(esc(t.error))
+    meta.push(problemText(t.error.code, 'title'))
   } else {
     if (t.totalBytes && t.progressBytes < t.totalBytes) meta.push(tt('meta.of', { done: '\u0001' + bytes(t.progressBytes) + '\u0002', total: '\u0001' + bytes(t.totalBytes) + '\u0002' }).replace(/\u0001/g, '<bdi dir="ltr">').replace(/\u0002/g, '</bdi>'))
     else if (t.totalBytes) meta.push(num(bytes(t.totalBytes)))
@@ -374,7 +398,10 @@ function renderTorrent (t) {
 
   let toggleIcon = 'download'
   let toggleLabel = tt('act.resume')
-  if (active) {
+  if (t.error) {
+    toggleIcon = 'retry'
+    toggleLabel = tt('problem.retry')
+  } else if (active) {
     toggleIcon = 'pause'
     toggleLabel = t.finished ? tt('act.stopSeeding') : tt('act.pause')
   } else if (t.finished) {
@@ -401,14 +428,14 @@ function renderTorrent (t) {
   seenTorrents.add(t.id)
   const initial = state.posters[t.infoHash] ? '' : esc(name.trim().charAt(0).toUpperCase())
 
-  return `<li class="torrent${expanded ? ' selected' : ''}${isNew ? ' new' : ''}${state.menu === t.id ? ' menu-open' : ''}" data-id="${t.id}">
+  return `<li class="torrent${expanded ? ' selected' : ''}${isNew ? ' new' : ''}${state.highlight === t.id ? ' highlight' : ''}${state.menu === t.id ? ' menu-open' : ''}" data-id="${t.id}">
     <div class="torrent-row" data-action="toggle-files" data-id="${t.id}">
       <input type="checkbox" class="checkbox" data-action="select-torrent" data-id="${t.id}" aria-label="${tt('bulk.selectOne', { name })}"${state.selected.has(t.id) ? ' checked' : ''}>
       <div class="poster${posterClass(t.infoHash)}" aria-hidden="true">${initial}</div>
       <div class="torrent-info">
         <div class="torrent-name"><span class="name ellipsis" title="${esc(name)}">${esc(name)}</span><span class="chip ${st.cls}">${tt(st.key)}</span></div>
         ${t.error ? '' : `<div class="torrent-progress"><div class="progress ${st.cls}" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div class="fill" style="width:${percent}%"></div></div><span class="percent mono">${percent}%</span></div>`}
-        ${meta.length ? `<span class="torrent-meta ${t.error ? 'error' : 'mono'}">${meta.join(' · ')}</span>` : ''}
+        ${meta.length ? `<span class="torrent-meta ${t.error ? 'error' : 'mono'}">${meta.join(' · ')}${t.error ? ` <button type="button" class="link" data-action="show-problem" data-id="${t.id}" data-stop>${tt('problem.more')}</button>` : ''}</span>` : ''}
       </div>
       ${stats}
       <div class="torrent-actions" data-stop>
@@ -1034,8 +1061,15 @@ function openModal (modal) {
 }
 
 function closeModal () {
+  const closed = state.modal
   state.modal = null
   renderModal()
+  // The user has seen it: not shown again unless it happens again
+  if (closed && closed.key) {
+    state.snapshot.problems = state.snapshot.problems.filter((p) => p.key !== closed.key)
+    invoke('dismiss_problem', { key: closed.key })
+  }
+  showNextProblem()
 }
 
 function renderModal () {
@@ -1053,7 +1087,8 @@ function renderModal () {
     if (m.tab === 'magnet') {
       tab = `<form class="field" id="magnet-form" style="gap:16px">
           <label class="field"><span class="field-label">${tt('add.magnetLabel')}</span>
-            <input id="magnet-input" class="input mono" dir="ltr" type="text" placeholder="magnet:?xt=urn:btih:…" spellcheck="false"></label>
+            <input id="magnet-input" class="input mono" dir="ltr" type="text" placeholder="magnet:?xt=urn:btih:…" spellcheck="false" value="${esc(m.source || '')}" aria-describedby="magnet-error"></label>
+          <p class="field-error" id="magnet-error" role="alert" hidden></p>
           <div class="modal-actions"><button type="button" class="btn cancel" data-action="close-modal">${tt('common.cancel')}</button>
             <button type="submit" class="btn primary ok">${tt('home.add')}</button></div></form>`
     } else if (m.tab === 'file') {
@@ -1096,8 +1131,10 @@ function renderModal () {
       <div class="modal-actions"><button type="button" class="btn cancel" data-action="close-modal">${tt('common.cancel')}</button>
         <button type="button" class="btn danger" data-action="confirm-remove-many">${tt('remove.ok')}</button></div>`
   }
+  if (m.id === 'problem') body = renderProblem(m)
   root.innerHTML = `<div class="modal"><div class="modal-background" data-action="close-modal"></div>
-    <section class="modal-content" role="dialog" aria-modal="true">${body}</section></div>`
+    <section class="modal-content${m.id === 'problem' ? ' problem' : ''}" role="${m.id === 'problem' ? 'alertdialog' : 'dialog'}" aria-modal="true"${m.id === 'problem' ? ' aria-labelledby="problem-title" aria-describedby="problem-text"' : ''}>${body}</section></div>`
+  if (m.id === 'problem') root.querySelector('.modal-actions .btn:last-child').focus()
 
   const input = $('magnet-input')
   if (input) {
@@ -1112,14 +1149,106 @@ function renderModal () {
         }
       }, () => {})
     }
-    $('magnet-form').addEventListener('submit', (e) => {
+    // A wrong link is pointed out right here, before anything is opened
+    const say = (text) => {
+      $('magnet-error').textContent = text
+      $('magnet-error').hidden = !text
+      input.classList.toggle('invalid', !!text)
+      input.setAttribute('aria-invalid', String(!!text))
+    }
+    input.addEventListener('input', () => say(''))
+    $('magnet-form').addEventListener('submit', async (e) => {
       e.preventDefault()
       const source = input.value.trim()
-      if (!source) return
+      const code = source ? await invoke('check_link', { source }) : 'not-a-link'
+      if ($('magnet-input') !== input) return // closed meanwhile
+      if (code) {
+        say(t(`problem.${code}.text`))
+        input.focus()
+        return
+      }
       closeModal()
       addSource(source)
     })
   }
+}
+
+// ---------------------------------------------------------------------------
+// Problems: a dialog that says what happened, why, and what to do. Codes come from
+// src/errors.rs, and each has a title and a text in i18n.js.
+
+const EDIT_LINK = ['not-a-link', 'bad-magnet', 'this-computer', 'web-page']
+const NO_RETRY = [...EDIT_LINK, 'v2-only', 'bad-torrent', 'too-big']
+
+function problemText (code, part) {
+  const key = `problem.${code}.${part}`
+  return t(key) === key ? tt(`problem.unknown.${part}`) : tt(key)
+}
+
+// Problems wait for an open dialog to close, and are shown one at a time
+const waitingProblems = []
+
+function showProblem (problem) {
+  waitingProblems.push(problem)
+  showNextProblem()
+}
+
+function showNextProblem () {
+  if (state.modal) return
+  const problem = waitingProblems.shift() || (state.snapshot && state.snapshot.problems[0])
+  if (!problem) return
+  sound('error')
+  openModal(Object.assign({}, problem, { id: 'problem' }))
+}
+
+function renderProblem (m) {
+  const button = (action, label, kind = '') => `<button type="button" class="btn ${kind}" data-action="${action}">${tt(label)}</button>`
+  const waiting = m.code === 'no-peers' || m.code === 'web-only'
+  let actions
+  if (waiting) {
+    actions = button(m.pending != null ? 'problem-cancel-add' : 'problem-remove', 'problem.stop') + button('close-modal', 'problem.keepWaiting', 'primary')
+  } else if (m.torrent != null) {
+    actions = button('close-modal', 'common.close') + button('problem-folder', 'problem.openFolder') + button('problem-retry', 'problem.retry', 'primary')
+  } else if (EDIT_LINK.includes(m.code) && m.source && !m.files) {
+    actions = button('close-modal', 'common.close') + button('problem-edit', 'problem.edit', 'primary')
+  } else if (m.retry && !NO_RETRY.includes(m.code)) {
+    actions = button('close-modal', 'common.close') + button('problem-retry', 'problem.retry', 'primary')
+  } else {
+    actions = button('close-modal', 'common.close', 'primary')
+  }
+  const about = m.name || m.source
+  return `<div class="problem-head"><span class="problem-icon${waiting ? ' waiting' : ''}">${icon('alert', 22)}</span><h1 id="problem-title">${problemText(m.code, 'title')}</h1></div>
+    ${about ? `<p class="problem-about ellipsis${m.name ? '' : ' mono'}" dir="${m.name ? 'auto' : 'ltr'}" title="${esc(about)}">${esc(about)}</p>` : ''}
+    <p id="problem-text">${problemText(m.code, 'text')}</p>
+    ${m.detail && !waiting ? `<details><summary>${tt('problem.details')}</summary>
+      <pre class="mono" dir="ltr">${esc(m.detail)}</pre>
+      <button type="button" class="btn small" data-action="problem-copy">${tt('problem.copy')}</button></details>` : ''}
+    <div class="modal-actions">${actions}</div>`
+}
+
+// Adding failed: err is { code, detail, source }. again tries the same thing again.
+function onAddFailed (err, again) {
+  if (!err || !err.code) return showError(err)
+  if (err.code === 'cancelled') return
+  if (err.code === 'already-adding') return showInfo(t('msg.alreadyAdding'))
+  showProblem(Object.assign({ retry: again }, err))
+}
+
+// Shows a torrent that was just added, or points out the one already in the list
+async function onAdded (added) {
+  if (!added.existing) sound('add')
+  state.filter = 'all'
+  state.search = ''
+  state.view = 'home'
+  if (added.existing) {
+    showInfo(t('msg.alreadyInList'))
+    state.highlight = added.id
+    setTimeout(() => { state.highlight = null; render() }, 2500)
+  }
+  await refresh()
+  if ($('search')) $('search').value = ''
+  const el = added.existing && document.querySelector(`.torrent[data-id="${added.id}"]`)
+  if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' })
 }
 
 // ---------------------------------------------------------------------------
@@ -1147,17 +1276,23 @@ async function refresh () {
     state.engineError = String(err)
   }
   render()
+  // One that got solved by itself, while its dialog was open
+  const m = state.modal
+  if (m && m.key && !state.snapshot.problems.some((p) => p.key === m.key)) closeModal()
+  else showNextProblem()
 }
 
 async function addSource (source) {
+  const adding = invoke('add', { source })
+  // Opening the link can take a while: it's in the list meanwhile
+  state.filter = 'all'
+  state.view = 'home'
+  refresh()
   try {
-    await invoke('add', { source })
-    sound('add')
-    state.filter = 'all'
-    state.view = 'home'
-    await refresh()
+    await onAdded(await adding)
   } catch (err) {
-    showError(err)
+    refresh()
+    onAddFailed(err, () => addSource(source))
   }
 }
 
@@ -1174,11 +1309,28 @@ async function addPaths (paths) {
 
 async function addPathList (paths) {
   try {
-    await invoke('add_paths', { paths })
-    sound('add')
+    const { added, failed } = await invoke('add_paths', { paths })
+    if (added.length === 1) await onAdded(added[0])
+    else if (added.length) sound('add')
     await refresh()
+    if (failed.length) {
+      const again = failed.map((e) => e.source)
+      const names = again.map(baseName).join(t('list.separator'))
+      onAddFailed(Object.assign({}, failed[0], { name: names, files: true }), () => addPathList(again))
+    }
+    return added.length > 0
   } catch (err) {
-    showError(err)
+    onAddFailed(err, () => addPathList(paths))
+  }
+  return false
+}
+
+async function chooseTorrentFile () {
+  try {
+    const added = await invoke('choose_torrent_file')
+    if (added) await onAdded(added)
+  } catch (err) {
+    onAddFailed(Object.assign({ files: true }, err), () => addPathList([err.source]))
   }
 }
 
@@ -1273,18 +1425,61 @@ function handleAction (el, event) {
     case 'close-modal':
       closeModal()
       break
+    case 'cancel-add':
+      act(invoke('cancel_add', { id: Number(el.dataset.pending) }))
+      break
+    case 'show-problem': {
+      const x = state.snapshot.torrents.find((y) => y.id === id)
+      if (x && x.error) openModal(Object.assign({ id: 'problem', name: x.name, torrent: x.id }, x.error))
+      break
+    }
+    case 'problem-retry': {
+      const m = state.modal
+      closeModal()
+      if (m.torrent != null) act(invoke('resume', { id: m.torrent }))
+      else if (m.retry) m.retry()
+      break
+    }
+    case 'problem-edit': {
+      const source = state.modal.source
+      closeModal()
+      openModal({ id: 'add', tab: 'magnet', source })
+      break
+    }
+    case 'problem-folder':
+      act(invoke('show_in_folder', { id: state.modal.torrent }))
+      break
+    case 'problem-cancel-add': {
+      const pending = state.modal.pending
+      closeModal()
+      act(invoke('cancel_add', { id: pending }))
+      break
+    }
+    case 'problem-remove': {
+      const torrent = state.modal.torrent
+      closeModal()
+      openModal({ id: 'remove', torrent, deleteFiles: false })
+      break
+    }
+    case 'problem-copy': {
+      const m = state.modal
+      copyText([`Flowbit ${state.info.version} (${state.info.platform})`, m.code, m.detail].join('\n'))
+      showInfo(t('problem.copied'))
+      break
+    }
     case 'choose-torrent-file':
       closeModal()
-      act(invoke('choose_torrent_file'), (added) => { if (added != null) sound('add') })
+      chooseTorrentFile()
       break
     case 'create':
       closeModal()
-      act(invoke('create_torrent', { folder: el.dataset.folder === 'true' }), (magnet) => {
+      invoke('create_torrent', { folder: el.dataset.folder === 'true' }).then((magnet) => {
         if (!magnet) return
         copyText(magnet)
         sound('add')
         showInfo(t('msg.sharingCopied'))
-      })
+        refresh()
+      }, (err) => onAddFailed(Object.assign({ files: true }, err), () => addPathList([err.source])))
       break
     case 'toggle-files':
       if (event.target.closest('[data-stop]') && el.classList.contains('torrent-row')) return
@@ -1338,7 +1533,7 @@ function handleAction (el, event) {
     case 'confirm-share': {
       const paths = state.modal.paths
       closeModal()
-      addPathList(paths).then(() => showInfo(t('msg.sharing', { names: paths.map(baseName).join(', ') })))
+      addPathList(paths).then((ok) => { if (ok) showInfo(t('msg.sharing', { names: paths.map(baseName).join(', ') })) })
       break
     }
     case 'confirm-remove': {
@@ -1451,7 +1646,7 @@ function showPopover (message, kind) {
 
 function showError (err) {
   sound('error')
-  showPopover(String(err && err.message ? err.message : err), 'error')
+  showPopover(String((err && (err.message || err.detail)) || err), 'error')
 }
 
 function showInfo (message) {
@@ -1514,7 +1709,7 @@ async function start () {
       else if (state.menu !== null) { state.menu = null; render() }
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'o') {
       e.preventDefault()
-      act(invoke('choose_torrent_file'))
+      chooseTorrentFile()
     }
   })
   // Pasting a magnet link anywhere outside a text field adds it
@@ -1566,15 +1761,14 @@ async function start () {
       if (!torrents.length) showError(t('msg.dropShareElsewhere'))
       for (const file of torrents) {
         file.arrayBuffer().then((buf) => invoke('add_bytes', { bytes: Array.from(new Uint8Array(buf)) }))
-          .then(() => { sound('add'); refresh() }, showError)
+          .then(onAdded, (err) => onAddFailed(Object.assign({ name: file.name, files: true }, err)))
       }
     }
   })
   listen('files-dropped', (e) => addPaths(e.payload))
 
   listen('torrent-done', () => sound('done'))
-  listen('torrent-added', () => { sound('add'); refresh() })
-  listen('error', (e) => showError(e.payload))
+  listen('torrent-added', (e) => onAdded(e.payload))
   listen('info', (e) => { showInfo(e.payload); refresh() })
   listen('engine-error', (e) => { state.engineError = e.payload; render() })
   listen('poster', (e) => loadPoster(e.payload))

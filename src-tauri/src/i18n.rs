@@ -74,6 +74,27 @@ pub fn t(lang: &str, key: &str) -> &'static str {
                 "Download finished"
             }
         }
+        "notify.stopped" => {
+            if ar {
+                "توقّف التنزيل بسبب خطأ"
+            } else {
+                "A download stopped with an error"
+            }
+        }
+        "notify.nobody" => {
+            if ar {
+                "لا أحد يشارك هذا التورنت الآن"
+            } else {
+                "Nobody is sharing this torrent right now"
+            }
+        }
+        "notify.addFailed" => {
+            if ar {
+                "تعذّرت إضافة التورنت"
+            } else {
+                "The torrent couldn't be added"
+            }
+        }
         "dialog.openTorrent" => {
             if ar {
                 "فتح ملف تورنت"
