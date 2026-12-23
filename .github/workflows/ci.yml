@@ -2,21 +2,24 @@ name: CI
 
 on:
   pull_request:
+  # By hand, to try a change to this file: it always tests the app
+  workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Actions are pinned to a commit, because a tag can be moved to other code later.
+# Dependabot keeps the commits and the version comments up to date.
 jobs:
   # Only changes to the app itself get built and tested. The jobs below still report a
   # result when they're skipped, so main's required checks don't wait for them.
   changes:
     runs-on: ubuntu-latest
     permissions:
-      pull-requests: read
+      pull-requests: read # to list the files the pull request changes
     outputs:
       app: ${{ steps.filter.outputs.app }}
     steps:
@@ -34,21 +37,29 @@ jobs:
             echo "app=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # Windows and Linux run at the same time, on two machines. Each compiles code the
+  # other never sees: the registry, DPAPI and WebView2 drops on one, xdg-mime, Unix
+  # sockets and file modes on the other. The packages are only built for a release.
   windows:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: windows-latest
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: src-tauri
     steps:
-      - uses: actions/checkout@v5
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
           components: rustfmt, clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
 
@@ -58,66 +69,55 @@ jobs:
         shell: pwsh
         run: New-Item -ItemType File -Force resources/mpv/mpv.exe | Out-Null
 
-      - name: Format
-        run: cargo fmt --check
+      # The quick checks first. bash stops at the first command that fails; PowerShell
+      # would only look at the last one.
+      - name: Format and UI scripts
+        shell: bash
+        run: |
+          cargo fmt --check
+          for f in ../ui/*.js; do node --check "$f"; done
 
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Tests
         run: cargo test --locked
-
-      - name: Check the UI scripts
-        working-directory: ui
-        run: |
-          node --check app.js
-          node --check i18n.js
 
   linux:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
-    # The oldest supported Ubuntu, so the packages run on older distributions too
+    # The oldest supported Ubuntu, the one the packages are built on
     runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: src-tauri
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build dependencies
-        run: ./.github/scripts/linux-deps.sh
+        run: ../.github/scripts/linux-deps.sh
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
+          toolchain: stable
           components: clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
 
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
       - name: Clippy
-        working-directory: src-tauri
         run: cargo clippy --all-targets --locked -- -D warnings
 
       - name: Tests
-        working-directory: src-tauri
         run: cargo test --locked
 
-      - name: Build the packages
-        run: |
-          npm ci
-          npx tauri build --bundles deb,rpm,appimage
-
+      # The same debug build the tests just used, so only the app itself is linked
       - name: Start the app
-        run: ./.github/scripts/linux-smoke-test.sh src-tauri/target/release/flowbit .github/test-data/ubuntu-24.04.3-live-server-amd64.iso.torrent
-
-      - uses: actions/upload-artifact@v5
-        with:
-          name: flowbit-linux
-          path: |
-            src-tauri/target/release/bundle/deb/*.deb
-            src-tauri/target/release/bundle/rpm/*.rpm
-            src-tauri/target/release/bundle/appimage/*.AppImage
-          retention-days: 14
+        run: |
+          cargo build --locked
+          ../.github/scripts/linux-smoke-test.sh target/debug/flowbit ../.github/test-data/ubuntu-24.04.3-live-server-amd64.iso.torrent
