@@ -420,6 +420,8 @@ fn check_torrent(bytes: &[u8]) -> anyhow::Result<bool> {
                 .map(|t| String::from_utf8_lossy(t.as_ref()).into_owned())
                 .collect();
             let web_seeds = contains("8:url-list") || contains("9:httpseeds");
+            librqbit::safe_info::validate(torrent.info.data)
+                .map_err(|e| coded("bad-torrent", format!("{e:#}")))?;
             Ok(links::only_for_the_web(&trackers, web_seeds))
         }
         Err(_) if contains("12:meta versioni2e") => Err(LinkError::V2Only.into()),
@@ -733,7 +735,10 @@ mod tests {
         ] {
             let bad = good.replace(from, to);
             assert_ne!(bad, good);
-            assert!(engine.add_bytes(bad.into_bytes()).await.is_err(), "{to}");
+            let Err(e) = engine.add_bytes(bad.into_bytes()).await else {
+                panic!("{to} was accepted")
+            };
+            assert_eq!(UserError::from(e).code, "bad-torrent", "{to}");
         }
         assert!(engine.add_bytes(good.into_bytes()).await.is_ok());
     }

@@ -11,6 +11,9 @@ src-tauri/src/
   engine.rs            librqbit session, torrent and file views, safe file paths
   links.rs             magnet links, info hashes and web links, cleaned before use
   fetch.rs             downloads .torrent files from web links
+  errors.rs            what went wrong, as codes the window has a clear text for
+  problems.rs          problems the window still has to show, each one once
+  pending.rs           links being opened, which can be cancelled
   stream_server.rs     the localhost streaming server mpv plays from
   http.rs              reads the requests it gets
   player.rs            starts mpv on a stream URL
