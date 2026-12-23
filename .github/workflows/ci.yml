@@ -116,6 +116,12 @@ jobs:
       - name: Tests
         run: cargo test --locked
 
+      - name: Becoming the default app, in an empty home folder
+        run: |
+          home="$(mktemp -d)"
+          HOME="$home" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" \
+            cargo test --locked registering_makes_flowbit_the_default -- --ignored
+
       # The same debug build the tests just used, so only the app itself is linked
       - name: Start the app
         run: |

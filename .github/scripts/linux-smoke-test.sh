@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts Flowbit on a virtual screen with a fresh data folder and checks that it keeps
-# running, that the torrent engine and streaming server are up, and that it made
-# itself the handler for magnet links. With a .torrent file, also opens it and reports
+# running, that the torrent engine and streaming server are up, and that it left magnet
+# links to the program that had them, as nobody said yes to changing that. With a .torrent file, also opens it and reports
 # how much downloaded in 30 s (a report only: public swarms come and go).
 # Usage: linux-smoke-test.sh <path to flowbit> [file.torrent]
 set -euo pipefail
@@ -12,6 +12,10 @@ export FLOWBIT_DATA_DIR="$work/data"
 export HOME="$work/home"
 mkdir -p "$FLOWBIT_DATA_DIR" "$HOME"
 echo "{\"downloadDir\": \"$work/downloads\", \"sounds\": false}" > "$FLOWBIT_DATA_DIR/prefs.json"
+mkdir -p "$HOME/.local/share/applications"
+printf '[Desktop Entry]\nType=Application\nName=Other\nExec=true %%u\nMimeType=x-scheme-handler/magnet;\n' \
+  > "$HOME/.local/share/applications/other.desktop"
+xdg-mime default other.desktop x-scheme-handler/magnet
 
 dbus-run-session -- bash -c '
   xvfb-run -a "$0" > "$1/app.log" 2>&1 &
@@ -25,8 +29,8 @@ dbus-run-session -- bash -c '
   [ -s "$FLOWBIT_DATA_DIR/session/session.json" ] || [ -d "$FLOWBIT_DATA_DIR/session" ] \
     || { echo "The torrent engine did not start"; status=1; }
   handler="$(xdg-mime query default x-scheme-handler/magnet || true)"
-  [ "$handler" = "flowbit-handler.desktop" ] \
-    || { echo "Not the magnet link handler (got: $handler)"; status=1; }
+  [ "$handler" = "other.desktop" ] \
+    || { echo "Magnet links changed without asking (now: $handler)"; status=1; }
   if [ -n "$2" ]; then
     # A second launch hands the file to the running app, as a double-click would
     timeout 20 xvfb-run -a "$0" "$2" || true
