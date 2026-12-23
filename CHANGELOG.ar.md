@@ -3,6 +3,16 @@
 What Flowbit shows in Arabic about new versions. It has the same versions and points as
 [CHANGELOG.md](CHANGELOG.md), from 0.2.0 on.
 
+## [Unreleased]
+
+### Changed
+
+- يسألك Flowbit عند أول تشغيل قبل أن يفتح الروابط المغناطيسية وملفات `.torrent`. كان يأخذها بنفسه من قبل.
+
+### Fixed
+
+- إزالة البرنامج على ويندوز تزيل أيضًا إعدادات فتح الروابط المغناطيسية وملفات `.torrent`.
+
 ## [0.2.1] - 2026-12-23
 
 ### Added

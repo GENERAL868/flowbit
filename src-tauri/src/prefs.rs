@@ -27,7 +27,7 @@ pub struct Prefs {
     /// 0 picks a free port at random
     pub listen_port: u16,
     pub trackers: Vec<String>,
-    /// Whether we already offered to become the default torrent app
+    /// Whether the window already asked to open magnet links and .torrent files
     pub handlers_set_up: bool,
     /// "system", "en" or "ar"
     pub language: String,

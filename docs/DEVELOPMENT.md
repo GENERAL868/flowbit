@@ -32,6 +32,7 @@ src-tauri/src/
   handlers.rs          registers magnet links and .torrent files (Windows registry)
   handlers_linux.rs    the same on Linux (desktop entry + xdg-mime)
 src-tauri/resources/   mpv's config, .torrent file icon (and mpv.exe, see below)
+src-tauri/installer-hooks.nsh   what uninstalling on Windows cleans up
 src-tauri/tauri.linux.conf.json   Linux packages: deb, rpm, AppImage
 src-tauri/fuzz/         fuzz targets for everything that reads input from outside
 src-tauri/patches/     librqbit 9.0.1 with Windows fixes (see patches/librqbit/PATCHES.md)

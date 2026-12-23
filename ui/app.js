@@ -1077,6 +1077,7 @@ function closeModal () {
     invoke('dismiss_problem', { key: closed.key })
   }
   if (closed) updateModalClosed(closed)
+  if (closed && closed.id === 'default-app') answerDefaultApp()
   showNextProblem()
 }
 
@@ -1140,6 +1141,12 @@ function renderModal () {
         <button type="button" class="btn danger" data-action="confirm-remove-many">${tt('remove.ok')}</button></div>`
   }
   if (m.id === 'problem') body = renderProblem(m)
+  if (m.id === 'default-app') {
+    body = `<h1>${tt('defaultApp.title')}</h1>
+      <p>${tt('defaultApp.text')}</p>
+      <div class="modal-actions"><button type="button" class="btn" data-action="close-modal">${tt('defaultApp.no')}</button>
+        <button type="button" class="btn primary" data-action="accept-default">${tt('defaultApp.yes')}</button></div>`
+  }
   if (m.id === 'update') body = renderUpdateModal()
   if (m.id === 'news') body = renderNews(m)
   const wide = m.id === 'update' || m.id === 'news'
@@ -1238,6 +1245,18 @@ function renderProblem (m) {
     <div class="modal-actions">${actions}</div>`
 }
 
+// The first time Flowbit runs. Nothing changes on the computer without a yes, and closing
+// the window means no; Preferences has a button for later.
+function askDefaultApp () {
+  if (state.modal || state.info.prefs.handlersSetUp) return
+  if (state.info.isDefaultApp) answerDefaultApp()
+  else openModal({ id: 'default-app' })
+}
+
+function answerDefaultApp () {
+  updatePref('handlersSetUp', true)
+}
+
 // Adding failed: err is { code, detail, source }. again tries the same thing again.
 function onAddFailed (err, again) {
   if (!err || !err.code) return showError(err)
@@ -1293,6 +1312,7 @@ async function refresh () {
   if (m && m.key && !state.snapshot.problems.some((p) => p.key === m.key)) closeModal()
   else showNextProblem()
   if (m && m.id === 'update') renderUpdateState()
+  askDefaultApp()
   await showNews()
   askToUpdate()
 }
@@ -1413,6 +1433,13 @@ function handleAction (el, event) {
   }
 
   switch (action) {
+    case 'accept-default':
+      act(invoke('make_default_app'), (isDefault) => {
+        state.info.isDefaultApp = isDefault
+        closeModal()
+        if (isDefault) showInfo(t('prefs.isDefault'))
+      })
+      break
     case 'filter':
       state.filter = el.dataset.filter
       state.view = 'home'

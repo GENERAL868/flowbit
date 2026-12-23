@@ -710,15 +710,7 @@ pub fn run() {
                 returning,
             );
             app.manage(updates);
-            let mut prefs = Prefs::load(&data_dir);
-
-            // Offer magnet links and .torrent files to this app the first time it runs
-            if !prefs.handlers_set_up {
-                if register_handlers(app.handle()).is_ok() {
-                    prefs.handlers_set_up = true;
-                }
-                prefs.save(&data_dir).ok();
-            }
+            let prefs = Prefs::load(&data_dir);
 
             let mpv = player::mpv_path(app.path().resource_dir().ok());
             app.manage(AppState {

@@ -89,6 +89,17 @@ fn exec_quote(path: &Path) -> String {
 mod tests {
     use super::*;
 
+    // Changes the default apps of the home folder it runs in, so only CI runs it, with an
+    // empty one
+    #[test]
+    #[ignore]
+    fn registering_makes_flowbit_the_default() {
+        let exe = Path::new("/usr/bin/flowbit");
+        assert!(!is_registered(exe));
+        register(exe, None).unwrap();
+        assert!(is_registered(exe));
+    }
+
     #[test]
     fn exec_quoting() {
         assert_eq!(

@@ -2,6 +2,17 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Changed
+
+- Flowbit asks before it opens magnet links and `.torrent` files, the first time it runs. It took
+  them over by itself before.
+
+### Fixed
+
+- Uninstalling on Windows also removes Flowbit's settings for magnet links and `.torrent` files.
+
 ## [0.2.1] - 2026-12-23
 
 ### Added

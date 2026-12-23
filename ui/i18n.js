@@ -268,6 +268,10 @@ const STRINGS = {
     'problem.update-playing.text': 'The update replaces the player too, so it can\'t be installed while a video is open. Close mpv, then try again.',
     'problem.update-install.title': 'Flowbit wasn\'t updated',
     'problem.update-install.text': 'The installation stopped before it finished, so you still have the version from before. Your downloads and settings are safe. Try again, or download the installer from GitHub.',
+    'defaultApp.title': 'Open torrents with Flowbit?',
+    'defaultApp.text': 'Magnet links and .torrent files would open in Flowbit instead of the app that opens them now. You can change this later in Preferences.',
+    'defaultApp.yes': 'Use Flowbit',
+    'defaultApp.no': 'Not now',
     'prefs.about': 'Flowbit {version} · torrent engine: librqbit · player: mpv',
 
     'lib.title': 'My library',
@@ -660,6 +664,10 @@ const STRINGS = {
     'problem.update-playing.text': 'التحديث يستبدل المشغّل أيضًا، فلا يمكن تثبيته وهناك فيديو مفتوح. أغلق mpv ثم حاول مرة أخرى.',
     'problem.update-install.title': 'لم يكتمل تحديث Flowbit',
     'problem.update-install.text': 'توقّف التثبيت قبل أن يكتمل، وما زال لديك الإصدار السابق. تنزيلاتك وإعداداتك محفوظة. حاول مرة أخرى أو نزّل المثبّت من GitHub.',
+    'defaultApp.title': 'هل تريد فتح التورنت باستخدام Flowbit؟',
+    'defaultApp.text': 'ستُفتح الروابط المغناطيسية وملفات .torrent في Flowbit بدلًا من البرنامج الذي يفتحها الآن. يمكنك تغيير ذلك لاحقًا من الإعدادات.',
+    'defaultApp.yes': 'استخدام Flowbit',
+    'defaultApp.no': 'ليس الآن',
     'prefs.about': 'Flowbit {version} · محرك التورنت: librqbit · المشغّل: mpv',
 
     'lib.title': 'مكتبتي',
