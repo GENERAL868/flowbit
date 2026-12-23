@@ -12,6 +12,19 @@ updates:
     groups:
       rust:
         patterns: ['*']
+    # These have to be the versions wry uses (src-tauri/src/drop.rs), so they're updated by
+    # hand together with Tauri. Security fixes still come.
+    ignore:
+      - dependency-name: windows
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
+      - dependency-name: webview2-com
+        update-types:
+          - version-update:semver-major
+          - version-update:semver-minor
+          - version-update:semver-patch
 
   - package-ecosystem: npm
     directory: /
