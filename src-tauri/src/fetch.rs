@@ -175,7 +175,7 @@ mod tests {
             let e = crate::errors::UserError::from(open(answers).await.0.err().unwrap());
             assert_eq!(e.code, code, "{}", e.detail);
         }
-        let url = "http://nowhere.invalid/a.torrent?key=secret"
+        let url = "https://nowhere.invalid/a.torrent?key=secret"
             .parse()
             .unwrap();
         let e = crate::errors::UserError::from(torrent(url).await.err().unwrap());
