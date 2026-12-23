@@ -5,7 +5,7 @@ How the code is laid out, how to build Flowbit, and notes on how it works. To co
 ## Layout
 
 ```
-ui/                    the window: index.html, app.js, i18n.js (English, Arabic), style.css, app.css, fonts, sounds
+ui/                    the window: index.html, app.js, updates.js, i18n.js (English, Arabic), style.css, app.css, fonts, sounds
 src-tauri/src/
   lib.rs               app setup, commands for the window, tray, notifications, single instance
   engine.rs            librqbit session, torrent and file views, safe file paths
@@ -22,6 +22,9 @@ src-tauri/src/
   subtitles.rs         SRT/WebVTT/ASS parsing and writing, timings untouched
   translate.rs         translation engines
   keys.rs              API keys (DPAPI on Windows, a private file on Linux)
+  updates.rs           finds, checks and installs new versions of Flowbit
+  update_cmds.rs       commands for that, and the daily look for a new version
+  changelog.rs         what's new in each version, from the changelogs
   media_cmds.rs        commands for the library, posters and the subtitle translator
   i18n.rs              tray, notification and dialog texts in English and Arabic
   drop.rs              files dropped on the window (paths through WebView2, Windows)
@@ -66,11 +69,21 @@ For a portable copy, put `Flowbit.exe` and the `resources` folder from `src-taur
 
 GitHub builds every file people download, with [`release.yml`](../.github/workflows/release.yml):
 
-1. In a pull request, set the new version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json` and their lock files, and describe it in `CHANGELOG.md`.
-2. Merge it. The workflow builds the Windows and Linux files, starts them, signs an attestation for each, and makes a draft release. Its text comes from the changelog and the merged pull requests, grouped by label ([`release.yml`](../.github/release.yml)).
-3. Look at the draft and publish it. That also creates the tag.
+1. In a pull request, set the new version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json` and their lock files, and describe it in `CHANGELOG.md` and `CHANGELOG.ar.md`, with the same points: Flowbit shows them to people who update.
+2. Merge it. The workflow builds the Windows and Linux files, starts them, signs the updates and an attestation for each file, and makes a draft release. Its text comes from the changelog and the merged pull requests, grouped by label ([`release.yml`](../.github/release.yml)).
+3. Look at the draft and publish it. That also creates the tag, and people who have Flowbit are asked to update within a day.
 
 To try the build without a release, run the workflow by hand on another branch. A new mpv needs its address and hashes changed in the workflow.
+
+### Updates and their key
+
+Flowbit reads `latest.json` from the newest release. It has the version, what's new, and the addresses and signatures of the installer and the AppImage. The portable version and the `.deb` and `.rpm` packages only get a link to the download page.
+
+Updates are signed with a key of their own, apart from the attestations:
+
+- The public key is `plugins.updater.pubkey` in `tauri.conf.json`. Flowbit only installs files signed with its private key, for the version they claim to be, so an old release can't be passed off as a new one.
+- The private key and its password are secrets of the `release` environment on GitHub (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), which only `main` can use.
+- **Keep a copy of both somewhere safe.** GitHub never shows them again, and without them nobody who has Flowbit can be updated from inside it anymore.
 
 ## Tests against hostile input
 

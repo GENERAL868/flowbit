@@ -95,6 +95,20 @@ pub fn t(lang: &str, key: &str) -> &'static str {
                 "The torrent couldn't be added"
             }
         }
+        "notify.update" => {
+            if ar {
+                "إصدار جديد من Flowbit"
+            } else {
+                "A new version of Flowbit is out"
+            }
+        }
+        "notify.updateFailed" => {
+            if ar {
+                "لم يكتمل تحديث Flowbit"
+            } else {
+                "Flowbit wasn't updated"
+            }
+        }
         "dialog.openTorrent" => {
             if ar {
                 "فتح ملف تورنت"

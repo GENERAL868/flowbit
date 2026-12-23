@@ -1,3 +1,4 @@
+mod changelog;
 #[cfg(windows)]
 mod drop;
 mod engine;
@@ -22,6 +23,8 @@ mod problems;
 mod stream_server;
 mod subtitles;
 mod translate;
+mod update_cmds;
+mod updates;
 
 use std::{
     collections::{HashMap, HashSet},
@@ -46,6 +49,7 @@ use errors::UserError;
 use pending::PendingView;
 use prefs::Prefs;
 use problems::{Problem, Problems};
+use updates::{UpdateView, Updates};
 
 type CmdResult<T> = Result<T, String>;
 /// For commands that add torrents: the window has a text for each of these errors
@@ -112,22 +116,25 @@ fn player_error(state: &AppState, e: anyhow::Error) -> String {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct AppInfo {
-    version: &'static str,
+    version: String,
     /// "windows", "linux"…, for the few texts that differ
     platform: &'static str,
     prefs: Prefs,
     is_default_app: bool,
     start_on_login: bool,
+    /// There's something new since the last version the user had
+    has_news: bool,
 }
 
 #[tauri::command]
-fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
+fn app_info(app: AppHandle, state: State<'_, AppState>, updates: State<'_, Updates>) -> AppInfo {
     AppInfo {
-        version: env!("CARGO_PKG_VERSION"),
+        version: app.package_info().version.to_string(),
         platform: std::env::consts::OS,
         prefs: state.prefs(),
         is_default_app: is_default_app(),
         start_on_login: app.autolaunch().is_enabled().unwrap_or(false),
+        has_news: !updates.news().is_empty(),
     }
 }
 
@@ -139,6 +146,8 @@ struct Snapshot {
     pending: Vec<PendingView>,
     /// What went wrong and the user hasn't seen yet
     problems: Vec<Problem>,
+    /// A newer version of Flowbit
+    update: Option<UpdateView>,
     down_speed: u64,
     up_speed: u64,
     listen_port: Option<u16>,
@@ -147,7 +156,7 @@ struct Snapshot {
 }
 
 #[tauri::command]
-async fn snapshot(state: State<'_, AppState>) -> CmdResult<Snapshot> {
+async fn snapshot(state: State<'_, AppState>, updates: State<'_, Updates>) -> CmdResult<Snapshot> {
     let engine = state.engine().await?;
     let mut torrents = engine.list();
     for t in &mut torrents {
@@ -160,6 +169,7 @@ async fn snapshot(state: State<'_, AppState>) -> CmdResult<Snapshot> {
         torrents,
         pending: engine.pending.list(),
         problems: state.problems.open(),
+        update: updates.view(),
         down_speed,
         up_speed,
         listen_port: engine.listen_port(),
@@ -684,6 +694,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             Some(vec!["--hidden"]),
@@ -691,6 +702,14 @@ pub fn run() {
         .setup(|app| {
             let data_dir = data_dir(app.handle());
             std::fs::create_dir_all(&data_dir).ok();
+            let returning = data_dir.join("prefs.json").exists();
+            let (updates, started) = Updates::load(
+                &data_dir,
+                app.package_info().version.clone(),
+                updates::can_install(app.handle()),
+                returning,
+            );
+            app.manage(updates);
             let mut prefs = Prefs::load(&data_dir);
 
             // Offer magnet links and .torrent files to this app the first time it runs
@@ -716,7 +735,11 @@ pub fn run() {
             build_tray(app.handle())?;
 
             // Start the engine right away, then open what we were launched with
-            let args: Vec<String> = std::env::args().skip(1).collect();
+            // After an update they're the ones from before it, which were already handled
+            let args: Vec<String> = std::env::args()
+                .skip(1)
+                .filter(|_| !started.reopened)
+                .collect();
             let hidden = args.iter().any(|a| a == "--hidden");
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -726,6 +749,8 @@ pub fn run() {
                     return;
                 }
                 open_args(&handle, args);
+                update_cmds::after_start(&handle, started);
+                tauri::async_runtime::spawn(update_cmds::watch(handle.clone()));
                 tauri::async_runtime::spawn(media_cmds::poster_worker(handle.clone()));
                 watch_torrents(handle.clone()).await;
             });
@@ -788,6 +813,16 @@ pub fn run() {
             media_cmds::set_api_key,
             media_cmds::saved_api_keys,
             media_cmds::open_help,
+            update_cmds::update_releases,
+            update_cmds::changelog,
+            update_cmds::check_update,
+            update_cmds::download_update,
+            update_cmds::cancel_update,
+            update_cmds::update_later,
+            update_cmds::skip_update,
+            update_cmds::news_seen,
+            update_cmds::open_update_page,
+            update_cmds::install_update,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")
@@ -923,6 +958,11 @@ fn stopped_key(info_hash: &str) -> String {
     format!("stopped:{info_hash}")
 }
 
+fn on_screen(app: &AppHandle) -> bool {
+    app.get_webview_window("main")
+        .is_some_and(|w| w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false))
+}
+
 /// Keeps a problem for the window to show. With no window on the screen, a notification
 /// says so too.
 fn report(app: &AppHandle, problem: Problem, title: &str) {
@@ -932,10 +972,7 @@ fn report(app: &AppHandle, problem: Problem, title: &str) {
     if !state.problems.report(problem) {
         return;
     }
-    let on_screen = app
-        .get_webview_window("main")
-        .is_some_and(|w| w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false));
-    if !on_screen && state.prefs().notifications {
+    if !on_screen(app) && state.prefs().notifications {
         app.notification()
             .builder()
             .title(i18n::t(state.lang(), title))
@@ -1199,19 +1236,28 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     )
 }
 
-/// Saves the session and quits, waiting at most a few seconds
+/// Saves the session and quits. An update that's ready is installed on the way out.
 fn quit_app(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        let state = app.state::<AppState>();
-        if let Some(Ok(engine)) = state.engine.get() {
-            let stop = engine.session().stop();
-            tokio::time::timeout(Duration::from_secs(4), stop)
-                .await
-                .ok();
+        if app.state::<Updates>().is_ready() {
+            // Not while the player is open: the next time, then
+            update_cmds::install(&app, false).await.ok();
         }
+        stop_engine(&app).await;
         app.exit(0);
     });
+}
+
+/// Saves the session, waiting at most a few seconds
+async fn stop_engine(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    if let Some(Ok(engine)) = state.engine.get() {
+        let stop = engine.session().stop();
+        tokio::time::timeout(Duration::from_secs(4), stop)
+            .await
+            .ok();
+    }
 }
 
 fn register_handlers(app: &AppHandle) -> anyhow::Result<()> {

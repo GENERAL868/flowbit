@@ -2,6 +2,16 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [Unreleased]
+
+### Added
+
+- **Updates inside Flowbit.** When a new version is out, Flowbit shows what's new in it and asks
+  whether to update. It downloads in the background, checks its signature, and installs it when
+  you restart or quit. You can also wait, or skip a version.
+- What's new, shown once after an update, and any time from Preferences.
+- Preferences: look for new versions now, or turn the daily check off.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added

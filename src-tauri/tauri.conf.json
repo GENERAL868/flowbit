@@ -56,5 +56,15 @@
         "compression": "lzma"
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": ["https://github.com/GENERAL868/flowbit/releases/latest/download/latest.json"],
+      "pubkey": "NOT-SET-YET",
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
