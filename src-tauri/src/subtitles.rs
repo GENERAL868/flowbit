@@ -77,7 +77,7 @@ pub fn read(path: &Path) -> anyhow::Result<Document> {
 }
 
 /// UTF-8 (with or without BOM), or UTF-16 with BOM; anything else as Windows-1252-ish Latin-1
-fn decode(bytes: &[u8]) -> String {
+pub(crate) fn decode(bytes: &[u8]) -> String {
     if let Some(rest) = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
         return String::from_utf8_lossy(rest).into_owned();
     }

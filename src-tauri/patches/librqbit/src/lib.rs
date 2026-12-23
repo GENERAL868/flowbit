@@ -67,6 +67,8 @@ mod piece_tracker;
 mod read_buf;
 // Flowbit patch: safe local paths from torrent file names (see PATCHES.md)
 pub mod safe_path;
+// Flowbit patch: see safe_url.rs
+pub mod safe_url;
 mod session;
 mod session_persistence;
 pub mod session_stats;

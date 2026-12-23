@@ -720,7 +720,8 @@ impl Session {
                     b
                 };
 
-                builder
+                // Flowbit patch: trackers can't lead to this computer (safe_url.rs)
+                crate::safe_url::refuse_loopback(builder)
                     .user_agent(&client_name_and_version)
                     .build()
                     .context("error building HTTP(S) client")?
@@ -1113,6 +1114,8 @@ impl Session {
                             .trackers
                             .into_iter()
                             .filter_map(|t| url::Url::parse(&t).ok())
+                            // Flowbit patch: see safe_url.rs
+                            .filter(|t| !crate::safe_url::is_loopback_url(t))
                             .collect(),
                         metadata: None,
                         name: magnet.name,
@@ -1162,6 +1165,8 @@ impl Session {
                         trackers: trackers
                             .iter()
                             .filter_map(|t| url::Url::parse(t).ok())
+                            // Flowbit patch: see safe_url.rs
+                            .filter(|t| !crate::safe_url::is_loopback_url(t))
                             .collect(),
                         name: None,
                     }

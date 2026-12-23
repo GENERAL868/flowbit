@@ -37,8 +37,9 @@ What a malicious torrent, magnet link or website could do, and what stops it:
 |---|---|
 | A file named `C:evil.exe` in a torrent: on Windows `PathBuf::push` replaces the whole path, so a torrent could write, or on removal delete, files anywhere | `patches/librqbit/src/safe_path.rs`: every name is made a plain file name (no `:`, `<>"\|?*`, control characters, trailing dots/spaces, `CON`/`NUL`/`COM1`…), and paths must be relative. Also blocks alternate data streams (`file:stream`) |
 | Websites reaching the localhost streaming server: probing or embedding your files, DNS rebinding | The server only streams, needs a 128-bit secret in the URL, accepts only `Host: 127.0.0.1`/`localhost`, GET/HEAD only, 8 KB of headers within 10 s |
-| A magnet link with `tr=http://127.0.0.1:…` trackers making the app send requests to local services (SSRF) | Loopback trackers are removed from magnet links; `.torrent` URLs on loopback are refused |
+| A magnet link with `tr=http://127.0.0.1:…` trackers making the app send requests to local services (SSRF) | Trackers on this computer are removed from magnet links and `.torrent` files, in every spelling (`127.1`, `0x7f000001`…). HTTP trackers and `.torrent` links can't reach it through a redirect or a domain name either |
 | Clicking a `.exe`, `.bat`, `.lnk`, `.ps1`… (on Linux an executable, `.desktop` or `.sh` file) from a torrent runs it | Programs and scripts are shown in their folder instead of being opened; on Windows other downloads get the Mark of the Web |
+| A magnet link made to crash the app or use up its memory | Magnet links are rebuilt from the parts Flowbit knows, with a valid info hash and a limited file list, before the engine sees them |
 | Dropping a file by mistake shares it publicly at once | Sharing dropped files and folders asks first |
 | Pasted text or the `add` command reading any local file | Only magnet links, http(s) links, info hashes, and `.torrent` files up to 20 MB |
 | Torrent and file names in the window (HTML injection) | Everything from torrents is escaped; the CSP allows no inline scripts; the window may only listen to events and only navigate inside the app |
