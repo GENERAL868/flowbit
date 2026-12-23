@@ -2,11 +2,10 @@
 
 use std::time::Duration;
 
-use anyhow::Context;
-use librqbit::safe_url::refuse_loopback;
+use librqbit::safe_url::{refuse_loopback, LoopbackRefused};
 use url::Url;
 
-use crate::engine::MAX_TORRENT_FILE;
+use crate::{engine::MAX_TORRENT_FILE, errors::coded};
 
 pub enum Fetched {
     File(Vec<u8>),
@@ -30,11 +29,7 @@ fn client(builder: reqwest::ClientBuilder) -> reqwest::Result<reqwest::Client> {
 }
 
 async fn download(client: reqwest::Client, url: Url) -> anyhow::Result<Fetched> {
-    let mut response = client
-        .get(url)
-        .send()
-        .await
-        .context("couldn't open the link")?;
+    let mut response = client.get(url).send().await.map_err(connection_error)?;
     let status = response.status();
     if status.is_redirection() {
         let location = response
@@ -46,25 +41,56 @@ async fn download(client: reqwest::Client, url: Url) -> anyhow::Result<Fetched> 
             return Ok(Fetched::Magnet(location.to_owned()));
         }
     }
-    anyhow::ensure!(status.is_success(), "the link answered {status}");
-    anyhow::ensure!(
-        response.content_length().unwrap_or(0) <= MAX_TORRENT_FILE,
-        "the file is too big for a .torrent"
-    );
+    if !status.is_success() {
+        let code = match status.as_u16() {
+            404 | 410 => "link-gone",
+            401 | 403 | 407 => "link-denied",
+            _ => "link-status",
+        };
+        return Err(coded(code, format!("the link answered {status}")));
+    }
+    let page = response
+        .headers()
+        .get("content-type")
+        .and_then(|t| t.to_str().ok())
+        .is_some_and(|t| t.to_ascii_lowercase().starts_with("text/html"));
+    if response.content_length().unwrap_or(0) > MAX_TORRENT_FILE {
+        return Err(too_big());
+    }
     let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.context("the download stopped")? {
-        anyhow::ensure!(
-            (bytes.len() + chunk.len()) as u64 <= MAX_TORRENT_FILE,
-            "the file is too big for a .torrent"
-        );
+    while let Some(chunk) = response.chunk().await.map_err(connection_error)? {
+        if (bytes.len() + chunk.len()) as u64 > MAX_TORRENT_FILE {
+            return Err(too_big());
+        }
         bytes.extend_from_slice(&chunk);
+    }
+    // Some sites send .torrent files as text/html too
+    if page && !bytes.starts_with(b"d") {
+        return Err(coded("web-page", "the link opens a web page (text/html)"));
     }
     Ok(Fetched::File(bytes))
 }
 
+fn too_big() -> anyhow::Error {
+    coded("too-big", "the file is too big for a .torrent")
+}
+
+fn connection_error(e: reqwest::Error) -> anyhow::Error {
+    // Only the site: links of private trackers have the user's key in them
+    let site = e.url().and_then(|u| u.host_str()).unwrap_or_default();
+    let context = format!("couldn't open the link on {site}");
+    let (timeout, redirect) = (e.is_timeout(), e.is_redirect());
+    let e = anyhow::Error::new(e.without_url());
+    let refused = e.chain().any(|cause| cause.is::<LoopbackRefused>());
+    if refused || redirect {
+        return e.context(context); // to this computer, or in circles
+    }
+    let code = if timeout { "timeout" } else { "no-connection" };
+    coded(code, format!("{context}: {e:#}"))
+}
+
 #[cfg(test)]
 mod tests {
-    use librqbit::safe_url::LoopbackRefused;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     use super::*;
@@ -130,6 +156,31 @@ mod tests {
         assert!(matches!(result.unwrap(), Fetched::File(b) if b == b"d1:ae"));
         let (result, _) = open(vec![redirect("magnet:?xt=urn:btih:abc")]).await;
         assert!(matches!(result.unwrap(), Fetched::Magnet(m) if m == "magnet:?xt=urn:btih:abc"));
+    }
+
+    #[tokio::test]
+    async fn links_that_dont_work_say_why() {
+        let answer = |status: &str| {
+            format!("HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+        };
+        let page = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: 6\r\n\r\n<html>";
+        for (answers, code) in [
+            (vec![answer("404 Not Found")], "link-gone"),
+            (vec![answer("403 Forbidden")], "link-denied"),
+            (vec![answer("500 Oops")], "link-status"),
+            (vec![page.to_owned()], "web-page"),
+            (vec![redirect("http://127.0.0.1/")], "this-computer"),
+            (vec![String::new()], "no-connection"),
+        ] {
+            let e = crate::errors::UserError::from(open(answers).await.0.err().unwrap());
+            assert_eq!(e.code, code, "{}", e.detail);
+        }
+        let url = "https://nowhere.invalid/a.torrent?key=secret"
+            .parse()
+            .unwrap();
+        let e = crate::errors::UserError::from(torrent(url).await.err().unwrap());
+        assert_eq!(e.code, "no-connection", "{}", e.detail);
+        assert!(!e.detail.contains("secret"), "{}", e.detail);
     }
 
     #[tokio::test]

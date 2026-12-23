@@ -5,7 +5,7 @@
 use librqbit::safe_url::is_loopback_url;
 use url::{form_urlencoded, Url};
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Link {
     Magnet(String),
     /// http(s) link, expected to give a .torrent file
@@ -79,6 +79,58 @@ fn info_hash(s: &str) -> Option<String> {
         Some(s.to_ascii_uppercase())
     } else {
         None
+    }
+}
+
+/// What to call a link until the torrent's name is known
+pub fn display_name(link: &Link) -> String {
+    match link {
+        Link::Magnet(magnet) => Url::parse(magnet)
+            .ok()
+            .and_then(|url| {
+                url.query_pairs()
+                    .find(|(k, v)| k == "dn" && !v.trim().is_empty())
+                    .map(|(_, name)| name.into_owned())
+            })
+            .unwrap_or_else(|| {
+                let hash = magnet.strip_prefix("magnet:?xt=urn:btih:");
+                let hash = hash.unwrap_or(magnet).split('&').next();
+                hash.unwrap_or_default().to_owned()
+            }),
+        Link::Web(url) => {
+            let file = url.path().rsplit('/').next().unwrap_or_default();
+            let host = url.host_str().unwrap_or_default();
+            format!("{host}/{file}")
+        }
+    }
+}
+
+/// Whether a magnet link is made for browsers (WebTorrent, with only ws:// trackers) or
+/// for downloading from a web server. librqbit can do neither, so unless somebody shares
+/// it with a regular torrent app, nothing will come.
+pub fn is_web_only(magnet: &str) -> bool {
+    let Ok(url) = Url::parse(magnet.trim()) else {
+        return false;
+    };
+    let mut trackers = Vec::new();
+    let mut web_seeds = false;
+    for (key, value) in url.query_pairs() {
+        let key = key.to_ascii_lowercase();
+        match key.split('.').next().unwrap_or_default() {
+            "tr" => trackers.push(value.into_owned()),
+            "ws" | "as" => web_seeds = true,
+            _ => {}
+        }
+    }
+    url.scheme() == "magnet" && only_for_the_web(&trackers, web_seeds)
+}
+
+pub fn only_for_the_web(trackers: &[String], web_seeds: bool) -> bool {
+    let browser = |t: &String| has_scheme(t, "ws://") || has_scheme(t, "wss://");
+    if trackers.is_empty() {
+        web_seeds
+    } else {
+        trackers.iter().all(browser)
     }
 }
 
@@ -245,5 +297,27 @@ mod tests {
     fn a_magnet_cant_crash_the_engine() {
         let bad = format!("xt=urn:btmh:1220{}", "A".repeat(56));
         assert_eq!(magnet(&bad), magnet(""));
+    }
+
+    #[test]
+    fn links_made_for_the_web() {
+        let m = |rest: &str| is_web_only(&format!("magnet:?xt=urn:btih:{HASH}{rest}"));
+        assert!(m("&tr=wss%3A%2F%2Ftracker.example&tr.1=ws://b.example"));
+        assert!(m("&ws=https://example.org/a.mkv"));
+        assert!(!m(""));
+        assert!(!m("&tr=wss://a.example&tr=udp://b.example:80"));
+        assert!(!m("&ws=https://example.org/a.mkv&tr=udp://b.example:80"));
+        assert!(!is_web_only("https://example.org/?tr=wss://a.example"));
+    }
+
+    #[test]
+    fn names_while_opening() {
+        let name = |text: &str| display_name(&parse(text).unwrap());
+        assert_eq!(name(&format!("magnet:?xt=urn:btih:{HASH}&dn=A+b")), "A b");
+        assert_eq!(name(HASH), HASH);
+        assert_eq!(
+            name("https://example.org/get/a.torrent?key=secret"),
+            "example.org/a.torrent"
+        );
     }
 }
