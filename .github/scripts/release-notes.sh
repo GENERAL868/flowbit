@@ -7,10 +7,13 @@ version="$1"
 commit="$2"
 cd "$(dirname "$0")/../.."
 
+# Releases show every line break, so wrapped lines are joined first
 awk -v start="## [$version]" '
   index($0, start) == 1 { on = 1; next }
   on && (/^## / || /^\[.*\]: /) { exit }
-  on
+  on && /^  [^ ]/ { sub(/^ +/, " "); line = line $0; next }
+  on { if (started) print line; line = $0; started = 1 }
+  END { print line }
 ' CHANGELOG.md
 sed "s/{version}/$version/g" .github/release-notes.md
 echo
