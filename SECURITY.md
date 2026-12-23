@@ -44,6 +44,20 @@ What a malicious torrent, magnet link or website could do, and what stops it:
 | Torrent and file names in the window (HTML injection) | Everything from torrents is escaped; the CSP allows no inline scripts; the window may only listen to events and only navigate inside the app |
 | API keys for translation services | Encrypted with Windows DPAPI for your account (on Linux, a file with mode 0600), sent only to their own service over HTTPS, never sent back to the window |
 
-Dependencies: `cargo audit` reports `ringbuf` 0.4.8 (RUSTSEC-2026-0293) through librqbit's uTP code.
-It needs an element whose `Drop` panics; uTP only stores bytes, and uTP is off here, so it can't
-happen.
+## What's checked automatically
+
+- **The code:** CodeQL (Rust, JavaScript and the workflows) on pull requests that change the app,
+  and every week.
+- **Libraries:** `cargo deny` checks them against the [RustSec](https://rustsec.org) database on
+  pull requests and every day, and opens an issue when it finds something. Dependabot sends the fixes.
+- **The build itself:** actions are pinned to a commit, and zizmor checks the workflows.
+- **The project:** [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/GENERAL868/flowbit),
+  every week.
+
+Two known advisories stay open, because the fixed versions don't fit the libraries that use them.
+Neither can happen in Flowbit:
+
+- `ringbuf` 0.4.8 (RUSTSEC-2026-0293), through librqbit's uTP code, needs an element whose `Drop`
+  panics. uTP only stores bytes, and uTP is off here.
+- `glib` 0.18 (GHSA-wrw7-89jp-8q8g), through Tauri's GTK 3 window on Linux, is about
+  `VariantStrIter`, which Flowbit doesn't use.
