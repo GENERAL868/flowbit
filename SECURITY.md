@@ -53,6 +53,9 @@ What a malicious torrent, magnet link or website could do, and what stops it:
 - **Libraries:** `cargo deny` checks them against the [RustSec](https://rustsec.org) database on
   pull requests and every day, and opens an issue when it finds something. Dependabot sends the fixes.
 - **The build itself:** actions are pinned to a commit, and zizmor checks the workflows.
+- **Releases:** built on GitHub from the public code, never on someone's computer. mpv for Windows
+  is downloaded from its builder and checked against a known hash. Every file has a signed
+  attestation: `gh attestation verify <file> --repo GENERAL868/flowbit`.
 - **The project:** [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/GENERAL868/flowbit),
   every week.
 

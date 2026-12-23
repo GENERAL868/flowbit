@@ -45,7 +45,7 @@ npm install
 npx tauri build        # .deb, .rpm and .AppImage in src-tauri/target/release/bundle
 ```
 
-Running needs `mpv` (and `xdg-utils`, for magnet links). Releases build the Linux packages on GitHub Actions ([`release.yml`](../.github/workflows/release.yml)), on Ubuntu 22.04 (glibc 2.35, WebKitGTK 4.1).
+Running needs `mpv` (and `xdg-utils`, for magnet links). Releases are built on Ubuntu 22.04 (glibc 2.35, WebKitGTK 4.1).
 
 ### Windows
 
@@ -61,6 +61,16 @@ npx tauri build        # installer in src-tauri/target/release/bundle/nsis
 ```
 
 For a portable copy, put `Flowbit.exe` and the `resources` folder from `src-tauri/target/release` in a folder with an empty `Portable Settings` folder next to `Flowbit.exe`.
+
+## Releasing
+
+GitHub builds every file people download, with [`release.yml`](../.github/workflows/release.yml):
+
+1. In a pull request, set the new version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json` and their lock files, and describe it in `CHANGELOG.md`.
+2. Merge it. The workflow builds the Windows and Linux files, starts them, signs an attestation for each, and makes a draft release. Its text comes from the changelog and the merged pull requests, grouped by label ([`release.yml`](../.github/release.yml)).
+3. Look at the draft and publish it. That also creates the tag.
+
+To try the build without a release, run the workflow by hand on another branch. A new mpv needs its address and hashes changed in the workflow.
 
 ## Tests against hostile input
 

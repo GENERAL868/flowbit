@@ -1,36 +1,140 @@
-name: Linux packages
+name: Release
 
-# When a release is published (with the Windows files), builds the Linux packages from
-# its tag and attaches them. Can also be run by hand for an existing release.
+# When a new version reaches main, builds everything people download on GitHub's own
+# machines and puts it in a draft release. Publishing the draft is the only step left.
+# Run by hand on another branch, it builds and tries the packages without a release.
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+    paths: [src-tauri/tauri.conf.json]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Release tag, like v0.1.0
-        required: true
 
 permissions: {}
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  linux:
-    runs-on: ubuntu-22.04
+  version:
+    runs-on: ubuntu-latest
     permissions:
-      contents: write # to attach the files to the release
-    env:
-      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.version.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - id: version
+        name: Same version everywhere, and not published yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r .version src-tauri/tauri.conf.json)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Not a version: $version"; exit 1; }
+          same() { [ "$2" = "$version" ] || { echo "::error::$1 says $2, not $version"; exit 1; }; }
+          same package.json "$(jq -r .version package.json)"
+          same package-lock.json "$(jq -r '.packages[""].version' package-lock.json)"
+          same Cargo.toml "$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -n 1)"
+          same Cargo.lock "$(grep -A 1 '^name = "flowbit"$' src-tauri/Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')"
+          grep -qF "## [$version]" CHANGELOG.md || { echo "::error::CHANGELOG.md has nothing about $version"; exit 1; }
+          new=true
+          # Only finds published releases, not drafts
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/v$version" --silent 2> /dev/null; then new=false; fi
+          echo "$version, new: $new"
+          { echo "version=$version"; echo "new=$new"; } >> "$GITHUB_OUTPUT"
+
+  # No caches in these jobs: what people download is built from the code alone, not from
+  # files another run left behind. They can't write anything to the repository either.
+  windows:
+    needs: version
+    if: needs.version.outputs.new == 'true' || github.ref != 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The build mpv.io links to for Windows. A new version needs new hashes here.
+      - name: Get mpv and check it
+        env:
+          URL: https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261018/mpv-x86_64-20261018-git-01e2533f31.7z
+          ARCHIVE_SHA256: d7157567a2fd88e46f739d2e8b8e6c02d2ad812db04547b45c59a2800821991f
+          EXE_SHA256: 12dcf88de52811f7393dd35c8fce4f2d2ec915b78eb1018ce27cc5a77c89e95a
+        run: |
+          curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o mpv.7z "$URL"
+          echo "$ARCHIVE_SHA256  mpv.7z" | sha256sum -c -
+          7z e mpv.7z mpv.exe -osrc-tauri/resources/mpv
+          echo "$EXE_SHA256  src-tauri/resources/mpv/mpv.exe" | sha256sum -c -
+          rm mpv.7z
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+
+      - name: Build the installer
+        run: |
+          npm ci
+          npx tauri build --bundles nsis -- --locked
+
+      - name: Collect the installer and the portable version
+        run: |
+          mkdir -p dist "portable/Flowbit/Portable Settings"
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "dist/Flowbit-$VERSION-setup.exe"
+          cp src-tauri/target/release/Flowbit.exe LICENSE THIRD_PARTY_NOTICES.md portable/Flowbit
+          (cd src-tauri && cp --parents resources/torrent-file.ico resources/mpv/mpv.exe \
+            resources/mpv/portable_config/{mpv,fonts}.conf ../portable/Flowbit)
+          (cd portable && 7z a -tzip -mx=9 "../dist/Flowbit-$VERSION-portable.zip" Flowbit)
+
+      - name: Start both
+        shell: pwsh
+        run: |
+          $try = "$env:RUNNER_TEMP\portable"
+          Expand-Archive "dist\Flowbit-$env:VERSION-portable.zip" $try
+          .\.github\scripts\windows-smoke-test.ps1 "$try\Flowbit\Flowbit.exe" "$try\Flowbit\Portable Settings"
+          $setup = Start-Process "dist\Flowbit-$env:VERSION-setup.exe" /S -Wait -PassThru
+          if ($setup.ExitCode) { throw "The installer failed: $($setup.ExitCode)" }
+          .\.github\scripts\windows-smoke-test.ps1 "$env:LOCALAPPDATA\Flowbit\Flowbit.exe" "$env:LOCALAPPDATA\app.flowbit.desktop"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-windows
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    needs: version
+    if: needs.version.outputs.new == 'true' || github.ref != 'refs/heads/main'
+    # The oldest supported Ubuntu, so the packages run on older distributions too
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
           persist-credentials: false
 
       - name: Build dependencies
         run: ./.github/scripts/linux-deps.sh
 
-      # No caches here: what people download is built from the code alone, not from
-      # files another run left behind
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
@@ -43,21 +147,75 @@ jobs:
       - name: Build the packages
         run: |
           npm ci
-          npx tauri build --bundles deb,rpm,appimage
+          npx tauri build --bundles deb,rpm,appimage -- --locked
 
       - name: Start the app
         run: ./.github/scripts/linux-smoke-test.sh src-tauri/target/release/flowbit .github/test-data/ubuntu-24.04.3-live-server-amd64.iso.torrent
 
-      - name: Attach them to the release
+      - name: Collect the packages
+        run: |
+          mkdir dist
+          b=src-tauri/target/release/bundle
+          cp $b/deb/*.deb "dist/Flowbit-$VERSION-linux-amd64.deb"
+          cp $b/rpm/*.rpm "dist/Flowbit-$VERSION-linux-x86_64.rpm"
+          cp $b/appimage/*.AppImage "dist/Flowbit-$VERSION-linux-x86_64.AppImage"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-linux
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job that can sign and write releases. It runs nothing from the build.
+  draft:
+    needs: [version, windows, linux]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the draft release
+      id-token: write # to sign the attestation as this workflow
+      attestations: write # to store it
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: dist
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum -- * > "$RUNNER_TEMP/sums.txt"
+          mv "$RUNNER_TEMP/sums.txt" "Flowbit-$VERSION-SHA256SUMS.txt"
+          cat -- *.txt
+
+      # Proof, signed by GitHub, that these files were built here from this commit
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+
+      - name: Draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${TAG#v}"
-          out="$RUNNER_TEMP/release"
-          mkdir -p "$out"
-          b=src-tauri/target/release/bundle
-          cp $b/deb/*.deb "$out/Flowbit-$version-linux-amd64.deb"
-          cp $b/rpm/*.rpm "$out/Flowbit-$version-linux-x86_64.rpm"
-          cp $b/appimage/*.AppImage "$out/Flowbit-$version-linux-x86_64.AppImage"
-          (cd "$out" && sha256sum -- * > "Flowbit-$version-linux-SHA256SUMS.txt" && cat -- *.txt)
-          gh release upload "$TAG" "$out"/* --clobber
+          tag="v$VERSION"
+          state="$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || echo none)"
+          case "$state" in
+            false) echo "::error::$tag is already published"; exit 1 ;;
+            # A draft from an earlier run: new files, and its text stays as it is
+            true)
+              gh release upload "$tag" dist/* --clobber
+              gh release edit "$tag" --draft --target "$GITHUB_SHA" ;;
+            *)
+              ./.github/scripts/release-notes.sh "$VERSION" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+              gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" \
+                --title "Flowbit $VERSION" --notes-file "$RUNNER_TEMP/notes.md" ;;
+          esac
+          echo "The draft is ready: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases" >> "$GITHUB_STEP_SUMMARY"

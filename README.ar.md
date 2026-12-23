@@ -101,6 +101,13 @@
 </details>
 
 <details>
+<summary><b>كيف أتأكد أن الملف أصلي؟</b></summary>
+<br>
+ابتداءً من 0.2.0 تُبنى كل الملفات على GitHub من هذا المستودع، ومعها إثبات موقّع. تحقق من ملفك باستخدام <a href="https://cli.github.com">GitHub CLI</a>:<br>
+<code dir="ltr">gh attestation verify &lt;file&gt; --repo GENERAL868/flowbit</code>
+</details>
+
+<details>
 <summary><b>التورنت لا يبدأ التنزيل</b></summary>
 <br>
 يتصل Flowbit بالأجهزة الأخرى عبر TCP، ولا تعمل التورنتات التي مصادرها روابط ويب فقط أو متصفحات (WebRTC) فقط.
