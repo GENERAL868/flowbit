@@ -65,6 +65,8 @@ mod peer_connection;
 mod peer_info_reader;
 mod piece_tracker;
 mod read_buf;
+// Flowbit patch: see safe_info.rs
+pub mod safe_info;
 // Flowbit patch: safe local paths from torrent file names (see PATCHES.md)
 pub mod safe_path;
 // Flowbit patch: see safe_url.rs

@@ -1158,7 +1158,8 @@ impl Session {
                     InternalAddResult {
                         info_hash: torrent.meta.info_hash,
                         metadata: Some(TorrentMetadata::new(
-                            torrent.meta.info.data.validate()?,
+                            // Flowbit patch: see safe_info.rs
+                            crate::safe_info::validate(torrent.meta.info.data)?,
                             torrent.torrent_bytes,
                             torrent.meta.info.raw_bytes.0,
                         )?),
@@ -1668,7 +1669,8 @@ impl Session {
                 seen,
             } => {
                 trace!(?info, "received result from DHT");
-                let info = info.validate()?;
+                // Flowbit patch: see safe_info.rs
+                let info = crate::safe_info::validate(info)?;
                 Ok(ResolveMagnetResult {
                     metadata: TorrentMetadata::new(
                         info,
