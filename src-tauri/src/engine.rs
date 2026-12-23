@@ -615,6 +615,27 @@ mod tests {
         assert!(outside.is_empty(), "{outside:?}");
     }
 
+    // Found by fuzzing: a piece length of 0 stopped the whole app
+    #[tokio::test(flavor = "multi_thread")]
+    async fn torrents_with_impossible_sizes_are_refused() {
+        let dir = TestDir::new("sizes");
+        let engine = Engine::offline(&dir.0).await;
+        let good = String::from_utf8(torrent("show", &[&["a"], &["b"]])).unwrap();
+        for (from, to) in [
+            ("12:piece lengthi16384e", "12:piece lengthi0e"),
+            ("12:piece lengthi16384e", "12:piece lengthi1e"),
+            ("d6:lengthi1e4", "d6:lengthi18446744073709551615e4"),
+            ("d6:lengthi1e4", "d6:lengthi9223372036854775808e4"),
+            ("d6:lengthi1e4", "d6:lengthi0e4"),
+            ("d6:lengthi1e4", "d6:lengthi70368744177664e4"),
+        ] {
+            let bad = good.replace(from, to);
+            assert_ne!(bad, good);
+            assert!(engine.add_bytes(bad.into_bytes()).await.is_err(), "{to}");
+        }
+        assert!(engine.add_bytes(good.into_bytes()).await.is_ok());
+    }
+
     #[tokio::test(flavor = "multi_thread")]
     async fn links_to_this_computer_are_refused() {
         let dir = TestDir::new("links");

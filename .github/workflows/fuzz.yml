@@ -10,6 +10,7 @@ on:
       - src-tauri/src/http.rs
       - src-tauri/src/links.rs
       - src-tauri/src/subtitles.rs
+      - src-tauri/patches/librqbit/src/safe_info.rs
       - src-tauri/patches/librqbit/src/safe_path.rs
       - src-tauri/patches/librqbit/src/safe_url.rs
       - .github/workflows/fuzz.yml
