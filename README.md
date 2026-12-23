@@ -99,6 +99,13 @@ Flowbit isn't code-signed yet, so SmartScreen warns about it. Choose <b>More inf
 </details>
 
 <details>
+<summary><b>Is my file the real one?</b></summary>
+<br>
+From 0.2.0 on, every file is built on GitHub from this repository, with a signed proof. Check yours with the <a href="https://cli.github.com">GitHub CLI</a>:<br>
+<code>gh attestation verify &lt;file&gt; --repo GENERAL868/flowbit</code>
+</details>
+
+<details>
 <summary><b>A torrent won't start downloading</b></summary>
 <br>
 Flowbit connects to peers over TCP. Torrents that only have web seeds or only browser (WebRTC) peers won't download.

@@ -2,6 +2,34 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.2.0] - 2026-12-23
+
+### Added
+
+- **Clear messages when something goes wrong.** When a link doesn't work or a download stops,
+  Flowbit says what happened and what to do about it, with technical details you can copy. Links
+  that can't work are caught in the Add window itself.
+- Magnet links show in the list while Flowbit looks for them, and can be cancelled.
+- A message when nobody shares a torrent after 3 minutes, or when it only has sources Flowbit
+  can't download from.
+- Adding a torrent that's already in the list highlights it.
+- Info hashes in base32 (32 letters), and download links that redirect to a magnet link.
+
+### Fixed
+
+- Resume works on a torrent that stopped with an error. It did nothing before.
+
+### Security
+
+Please update: a harmful magnet link or `.torrent` file could close 0.1.0.
+
+- Magnet links made to crash the app or use up its memory are refused, and so are torrents with
+  impossible sizes.
+- Torrents and links can't reach services on your computer through redirects, domain names or
+  unusual spellings of 127.0.0.1.
+- Updated libraries with known vulnerabilities (`serde_json`, `url`, `cookie`).
+- Every file is now built on GitHub from the public code, with a signed proof you can check.
+
 ## [0.1.0] - 2026-11-10
 
 Version numbers start over at 0.1.0 with this release. Versions 1.3.0 to 1.4.0 below came before it.
@@ -93,4 +121,5 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.2.0]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.0
 [0.1.0]: https://github.com/GENERAL868/flowbit/releases/tag/v0.1.0
