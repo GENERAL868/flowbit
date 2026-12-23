@@ -127,6 +127,15 @@ Flowbit is a general-purpose tool. Please download and share only what you have 
 - **Player:** [mpv](https://mpv.io), in its own window with its own controls and shortcuts
 - **Interface:** plain JavaScript, no build step
 
+## Code signing policy
+
+The Windows files aren't code-signed yet. We're applying to the [SignPath Foundation](https://signpath.org), which signs open-source projects for free. If they accept Flowbit, its Windows releases will have: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- **What gets signed:** only `Flowbit.exe` and its installer, built on GitHub from this repository by the [release workflow](.github/workflows/release.yml). mpv comes from its own builder and stays as it is.
+- **Committers, reviewers and approvers:** [GENERAL868](https://github.com/GENERAL868). Changes from anyone else are reviewed before they're merged, and each release is approved by hand.
+- **Privacy:** [what Flowbit connects to, and who sees what](PRIVACY.md)
+- **Uninstalling:** Windows Settings → Apps → Flowbit. For the portable version, delete its folder.
+
 ## Contributing
 
 Bug reports, translations and pull requests are welcome.

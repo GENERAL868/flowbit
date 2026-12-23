@@ -15,3 +15,5 @@ Every file was built on GitHub from this repository. To check yours with the [Gi
 ```
 gh attestation verify Flowbit-{version}-setup.exe --repo GENERAL868/flowbit
 ```
+
+[Code signing policy](https://github.com/GENERAL868/flowbit#code-signing-policy) · [Privacy policy](https://github.com/GENERAL868/flowbit/blob/main/PRIVACY.md)

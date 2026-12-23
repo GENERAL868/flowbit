@@ -53,7 +53,8 @@
       },
       "nsis": {
         "installMode": "currentUser",
-        "compression": "lzma"
+        "compression": "lzma",
+        "installerHooks": "installer-hooks.nsh"
       }
     }
   },

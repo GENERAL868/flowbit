@@ -112,6 +112,7 @@ jobs:
           $setup = Start-Process "dist\Flowbit-$env:VERSION-setup.exe" /S -Wait -PassThru
           if ($setup.ExitCode) { throw "The installer failed: $($setup.ExitCode)" }
           .\.github\scripts\windows-smoke-test.ps1 "$env:LOCALAPPDATA\Flowbit\Flowbit.exe" "$env:LOCALAPPDATA\app.flowbit.desktop"
+          .\.github\scripts\windows-uninstall-test.ps1 "dist\Flowbit-$env:VERSION-setup.exe" "$env:LOCALAPPDATA\Flowbit"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
