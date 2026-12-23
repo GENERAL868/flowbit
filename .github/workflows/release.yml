@@ -11,32 +11,34 @@ on:
         description: Release tag, like v0.1.0
         required: true
 
-permissions:
-  contents: write
+permissions: {}
 
 jobs:
   linux:
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write # to attach the files to the release
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.TAG }}
+          persist-credentials: false
 
       - name: Build dependencies
         run: ./.github/scripts/linux-deps.sh
 
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
+      # No caches here: what people download is built from the code alone, not from
+      # files another run left behind
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
-          workspaces: src-tauri
+          toolchain: stable
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
 
       - name: Build the packages
         run: |
