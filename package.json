@@ -1,6 +1,6 @@
 {
   "name": "flowbit",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Streaming torrent client for Windows and Linux: Rust (librqbit, Tauri) and mpv",
   "license": "MIT",

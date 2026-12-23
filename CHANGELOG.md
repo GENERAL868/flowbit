@@ -2,7 +2,7 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-23
 
 ### Added
 
@@ -11,6 +11,10 @@ All notable changes to Flowbit. Versions follow [Semantic Versioning](https://se
   you restart or quit. You can also wait, or skip a version.
 - What's new, shown once after an update, and any time from Preferences.
 - Preferences: look for new versions now, or turn the daily check off.
+
+### Changed
+
+- Updated libraries, among them Tauri's plugins and `tokio`.
 
 ## [0.2.0] - 2026-12-23
 
@@ -131,5 +135,6 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.2.1]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.1
 [0.2.0]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.0
 [0.1.0]: https://github.com/GENERAL868/flowbit/releases/tag/v0.1.0
