@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <b>العربية</b>
+  <a href="https://general868.github.io/flowbit/ar/">الموقع</a> · <a href="README.md">English</a> · <b>العربية</b>
 </p>
 
 <p align="center">

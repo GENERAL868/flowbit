@@ -30,7 +30,7 @@
 </p>
 
 <p align="center">
-  <b>English</b> · <a href="README.ar.md">العربية</a>
+  <a href="https://general868.github.io/flowbit/">Website</a> · <b>English</b> · <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center">

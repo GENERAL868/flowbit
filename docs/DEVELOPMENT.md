@@ -86,6 +86,12 @@ Updates are signed with a key of their own, apart from the attestations:
 - The private key and its password are secrets of the `release` environment on GitHub (`TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`), which only `main` can use.
 - **Keep a copy of both somewhere safe.** GitHub never shows them again, and without them nobody who has Flowbit can be updated from inside it anymore.
 
+## Website
+
+[The website](https://general868.github.io/flowbit/) is in `site/`: `template.html` is the page, `text.mjs` has its texts in both languages, and `build.mjs` puts them together with the screenshots and fonts. To look at it, run `node site/build.mjs` and open `site/dist/index.html`.
+
+[`website.yml`](../.github/workflows/website.yml) publishes it when `site/` changes on `main`, and after each release, so the download links are for the newest one. `site/images` has the library and translator screenshots without the sidebar, 1368 × 1000: make them again when those in `docs/screenshots` change.
+
 ## Tests against hostile input
 
 `cargo test` includes attacks on the streaming server, links and torrent file names. The code that reads input from outside is also fuzzed, by [`fuzz.yml`](../.github/workflows/fuzz.yml). To run a target yourself, on Linux:
