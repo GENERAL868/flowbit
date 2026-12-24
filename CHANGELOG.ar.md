@@ -3,6 +3,17 @@
 What Flowbit shows in Arabic about new versions. It has the same versions and points as
 [CHANGELOG.md](CHANGELOG.md), from 0.2.0 on.
 
+## [0.2.3] - 2026-12-25
+
+### Changed
+
+- أُعيدت صياغة النصوص العربية في Flowbit كلها بلغة فصحى واضحة وموحّدة.
+
+### Security
+
+- وُضع حد لعدد الاتصالات المتزامنة بالخادم المحلي الذي يبث الفيديو إلى المشغّل، ولم يعد بإمكان المواقع الأخرى تضمين محتواه.
+- قواعد أشد لما يُسمح لنافذة Flowbit بتحميله.
+
 ## [0.2.2] - 2026-12-23
 
 ### Changed
