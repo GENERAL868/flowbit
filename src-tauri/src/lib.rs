@@ -626,6 +626,7 @@ async fn save_torrent_file(
 #[tauri::command]
 async fn set_prefs(app: AppHandle, state: State<'_, AppState>, prefs: Prefs) -> CmdResult<Prefs> {
     let old = state.prefs();
+    let prefs = prefs.within_bounds();
     prefs.save(&state.data_dir).map_err(err)?;
     *state.prefs.lock().unwrap() = prefs.clone();
     if old.download_limit != prefs.download_limit || old.upload_limit != prefs.upload_limit {
@@ -639,6 +640,12 @@ async fn set_prefs(app: AppHandle, state: State<'_, AppState>, prefs: Prefs) -> 
         }
     }
     Ok(prefs)
+}
+
+#[tauri::command]
+async fn restore_prefs(app: AppHandle, state: State<'_, AppState>) -> CmdResult<Prefs> {
+    let prefs = state.prefs().restored();
+    set_prefs(app, state, prefs).await
 }
 
 #[tauri::command]
@@ -788,6 +795,7 @@ pub fn run() {
             magnet_link,
             save_torrent_file,
             set_prefs,
+            restore_prefs,
             choose_download_dir,
             set_start_on_login,
             make_default_app,

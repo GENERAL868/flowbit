@@ -69,7 +69,8 @@ Google Translate works with no setup. You can also use DeepL, LibreTranslate or 
 - **English and Arabic**, with a full right-to-left layout, in light and dark themes
 - **Select torrents** or all of them, and remove them together, with or without their files
 - **Share** your own files and folders, or create a `.torrent`
-- **Download and upload limits**, listening port and extra trackers
+- **Speed the way you want it:** connections per torrent, pieces requested at once, and download and upload limits
+- **Listening port** and extra trackers
 - **Stop when finished**, or keep seeding the torrents you choose
 - **Light in the tray:** about 60 MB with the window closed
 - **Updates itself** when you say so, and shows what's new first. It looks for new versions on GitHub once a day, which you can turn off

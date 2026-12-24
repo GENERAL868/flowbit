@@ -463,6 +463,14 @@ impl TorrentStateLive {
         Ok(())
     }
 
+    // Flowbit patch
+    fn max_request_window(&self) -> usize {
+        self.shared
+            .options
+            .peer_request_window
+            .unwrap_or(DEFAULT_PEER_REQUEST_WINDOW)
+    }
+
     async fn task_manage_incoming_peer(
         self: Arc<Self>,
         checked_peer: CheckedIncomingConnection,
@@ -475,7 +483,7 @@ impl TorrentStateLive {
             addr: checked_peer.addr,
             incoming: true,
             on_bitfield_notify: Default::default(),
-            flow_control: Mutex::new(PeerFlowControl::default()),
+            flow_control: Mutex::new(PeerFlowControl::new(self.max_request_window())),
             state: self.clone(),
             tx,
             counters,
@@ -539,7 +547,7 @@ impl TorrentStateLive {
             addr,
             incoming: false,
             on_bitfield_notify: Default::default(),
-            flow_control: Mutex::new(PeerFlowControl::default()),
+            flow_control: Mutex::new(PeerFlowControl::new(state.max_request_window())),
             state: state.clone(),
             tx,
             counters,
@@ -1006,11 +1014,13 @@ struct PeerFlowControl {
     request_window: usize,
 }
 
-impl Default for PeerFlowControl {
-    fn default() -> Self {
+impl PeerFlowControl {
+    // Flowbit patch: `max` is configurable. Peers drop requests beyond what they accept, so
+    // it only goes above the default once they say so in the extended handshake.
+    fn new(max: usize) -> Self {
         Self {
             i_am_choked: true,
-            request_window: DEFAULT_PEER_REQUEST_WINDOW,
+            request_window: max.min(DEFAULT_PEER_REQUEST_WINDOW),
         }
     }
 }
@@ -1171,7 +1181,7 @@ impl PeerConnectionHandler for &'_ PeerHandler {
         if let Some(reqq) = hs.reqq.and_then(|reqq| usize::try_from(reqq).ok())
             && reqq > 0
         {
-            let request_window = reqq.min(DEFAULT_PEER_REQUEST_WINDOW);
+            let request_window = reqq.min(self.state.max_request_window());
             let mut flow = self.lock_flow_control("update request window");
             if flow.request_window != request_window {
                 debug!(
