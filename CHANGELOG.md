@@ -13,6 +13,11 @@ All notable changes to Flowbit. Versions follow [Semantic Versioning](https://se
 
 ### Security
 
+Updating is recommended: other people sharing a torrent, or anyone who could reach Flowbit's port,
+could make earlier versions close.
+
+- A peer that asks for a part of a torrent's description that doesn't exist is refused.
+- Many unfinished connections at once no longer stop Flowbit.
 - Settings that could overload the computer or stop downloads are kept within safe limits, also
   when the settings file is edited or damaged.
 

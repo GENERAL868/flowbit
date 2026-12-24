@@ -653,6 +653,20 @@ mod tests {
         out
     }
 
+    #[test]
+    fn peers_only_get_pieces_that_exist() {
+        use librqbit::safe_info::metadata_piece;
+        const PIECE: usize = 16 * 1024;
+        assert_eq!(metadata_piece(0, 100), Some(0..100));
+        assert_eq!(metadata_piece(1, PIECE + 5), Some(PIECE..PIECE + 5));
+        // The first one after the end, which used to stop the app
+        assert_eq!(metadata_piece(1, 100), None);
+        assert_eq!(metadata_piece(1, PIECE), None);
+        assert_eq!(metadata_piece(2, PIECE + 5), None);
+        assert_eq!(metadata_piece(u32::MAX, PIECE), None);
+        assert_eq!(metadata_piece(0, 0), None);
+    }
+
     const HOSTILE: &[&str] = &[
         "..",
         ".",
