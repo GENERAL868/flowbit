@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GENERAL868/flowbit/releases/download/v0.2.2/Flowbit-0.2.2-setup.exe"><img src="assets/download-windows.svg" height="48" alt="Download for Windows"></a>
+  <a href="https://github.com/GENERAL868/flowbit/releases/latest/download/Flowbit-setup.exe"><img src="assets/download-windows.svg" height="48" alt="Download for Windows"></a>
   &nbsp;
   <a href="#linux"><img src="assets/download-linux.svg" height="48" alt="Download for Linux"></a>
 </p>

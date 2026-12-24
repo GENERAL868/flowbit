@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GENERAL868/flowbit/releases/download/v0.2.2/Flowbit-0.2.2-setup.exe"><img src="assets/download-windows-ar.svg" height="48" alt="تنزيل نسخة ويندوز"></a>
+  <a href="https://github.com/GENERAL868/flowbit/releases/latest/download/Flowbit-setup.exe"><img src="assets/download-windows-ar.svg" height="48" alt="تنزيل نسخة ويندوز"></a>
   &nbsp;
   <a href="#لينكس"><img src="assets/download-linux-ar.svg" height="48" alt="تنزيل نسخة لينكس"></a>
 </p>
