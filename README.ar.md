@@ -14,9 +14,13 @@
 </p>
 
 <p align="center">
-  <a href="#ويندوز"><img src="assets/download-windows-ar.svg" height="48" alt="تنزيل لويندوز"></a>
+  <a href="https://github.com/GENERAL868/flowbit/releases/download/v0.2.2/Flowbit-0.2.2-setup.exe"><img src="assets/download-windows-ar.svg" height="48" alt="تنزيل لويندوز"></a>
   &nbsp;
   <a href="#لينكس"><img src="assets/download-linux-ar.svg" height="48" alt="تنزيل للينكس"></a>
+</p>
+
+<p align="center">
+  <sub>ويندوز 10 و11 (64 بت) · <a href="#ويندوز">النسخة المحمولة</a> · <a href="#معلومات-مفيدة">ظهر لك تحذير من ويندوز؟</a></sub>
 </p>
 
 <p align="center">
@@ -32,7 +36,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home-ar.png" width="900" alt="قائمة التورنتات في Flowbit بالعربية">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/home-ar.png">
+    <img src="docs/screenshots/demo-ar.webp" width="900" alt="فيديو ما زال قيد التنزيل في Flowbit: عند الضغط على تشغيل يفتح في mpv ويستمر التنزيل خلفه">
+  </picture>
 </p>
 
 ## المزايا
@@ -124,7 +131,7 @@
 
 ## سياسة التوقيع (Code signing policy)
 
-ملفات ويندوز غير موقّعة حتى الآن. نتقدّم بطلب إلى [SignPath Foundation](https://signpath.org) التي توقّع المشاريع المفتوحة مجانًا. [تفاصيل السياسة بالإنجليزية](README.md#code-signing-policy)، و[سياسة الخصوصية](PRIVACY.md): بماذا يتصل Flowbit ومن يرى ماذا.
+ملفات ويندوز غير موقّعة حتى الآن. ننوي التقديم إلى [SignPath Foundation](https://signpath.org) التي توقّع المشاريع المفتوحة مجانًا. [تفاصيل السياسة بالإنجليزية](README.md#code-signing-policy)، و[سياسة الخصوصية](PRIVACY.md): بماذا يتصل Flowbit ومن يرى ماذا.
 
 ## المساهمة
 

@@ -71,7 +71,7 @@ For a portable copy, put `Flowbit.exe` and the `resources` folder from `src-taur
 GitHub builds every file people download, with [`release.yml`](../.github/workflows/release.yml):
 
 1. In a pull request, set the new version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json` and their lock files, and describe it in `CHANGELOG.md` and `CHANGELOG.ar.md`, with the same points: Flowbit shows them to people who update.
-2. Merge it. The workflow builds the Windows and Linux files, starts them, signs the updates and an attestation for each file, and makes a draft release. Its text comes from the changelog and the merged pull requests, grouped by label ([`release.yml`](../.github/release.yml)).
+2. Merge it. The workflow builds the Windows and Linux files, starts them, signs the updates and an attestation for each file, and makes a draft release. Its text comes from `CHANGELOG.md` and [`release-notes.md`](../.github/release-notes.md).
 3. Look at the draft and publish it. That also creates the tag, and people who have Flowbit are asked to update within a day.
 
 To try the build without a release, run the workflow by hand on another branch. A new mpv needs its address and hashes changed in the workflow.
