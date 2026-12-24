@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Writes the text of a release: what CHANGELOG.md says about the version, what to
-# download, and the merged pull requests, grouped by label (see .github/release.yml).
+# download, and a link to every change since the version before.
 # Usage: release-notes.sh <version> <commit>
 set -euo pipefail
 version="$1"
@@ -18,4 +18,5 @@ awk -v start="## [$version]" '
 sed "s/{version}/$version/g" .github/release-notes.md
 echo
 gh api "repos/$GITHUB_REPOSITORY/releases/generate-notes" \
-  -f tag_name="v$version" -f target_commitish="$commit" --jq .body
+  -f tag_name="v$version" -f target_commitish="$commit" --jq .body \
+  | grep '^\*\*Full Changelog\*\*' || true

@@ -12,9 +12,13 @@
 </p>
 
 <p align="center">
-  <a href="#windows"><img src="assets/download-windows.svg" height="48" alt="Download for Windows"></a>
+  <a href="https://github.com/GENERAL868/flowbit/releases/download/v0.2.2/Flowbit-0.2.2-setup.exe"><img src="assets/download-windows.svg" height="48" alt="Download for Windows"></a>
   &nbsp;
   <a href="#linux"><img src="assets/download-linux.svg" height="48" alt="Download for Linux"></a>
+</p>
+
+<p align="center">
+  <sub>Windows 10 and 11, 64-bit · <a href="#windows">Portable version</a> · <a href="#good-to-know">Windows shows a warning?</a></sub>
 </p>
 
 <p align="center">
@@ -30,7 +34,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home-en.png" width="900" alt="Flowbit's torrent list, with downloads in progress and finished torrents">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/screenshots/home-en.png">
+    <img src="docs/screenshots/demo-en.webp" width="900" alt="A video that is still downloading in Flowbit's list: pressing play opens it in mpv, and the download goes on behind it">
+  </picture>
 </p>
 
 ## Features
@@ -129,7 +136,7 @@ Flowbit is a general-purpose tool. Please download and share only what you have 
 
 ## Code signing policy
 
-The Windows files aren't code-signed yet. We're applying to the [SignPath Foundation](https://signpath.org), which signs open-source projects for free. If they accept Flowbit, its Windows releases will have: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+The Windows files aren't code-signed yet. We plan to apply to the [SignPath Foundation](https://signpath.org), which signs open-source projects for free. If they accept Flowbit, its Windows releases will have: free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
 - **What gets signed:** only `Flowbit.exe` and its installer, built on GitHub from this repository by the [release workflow](.github/workflows/release.yml). mpv comes from its own builder and stays as it is.
 - **Committers, reviewers and approvers:** [GENERAL868](https://github.com/GENERAL868). Changes from anyone else are reviewed before they're merged, and each release is approved by hand.

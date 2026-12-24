@@ -242,6 +242,11 @@ jobs:
           merge-multiple: true
           path: dist
 
+      # The same installer under a name that never changes, so that the project page can
+      # link to releases/latest/download/Flowbit-setup.exe
+      - name: Installer for the download button
+        run: cp "dist/Flowbit-$VERSION-setup.exe" dist/Flowbit-setup.exe
+
       - name: Checksums
         working-directory: dist
         run: |
