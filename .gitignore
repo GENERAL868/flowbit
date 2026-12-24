@@ -4,3 +4,6 @@ src-tauri/gen/schemas/
 
 # mpv.exe is over GitHub's 100 MB file limit: see "Building" in README.md
 src-tauri/resources/mpv/mpv.exe
+
+# The built website
+site/dist/

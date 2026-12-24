@@ -40,6 +40,10 @@ Your torrents, watch library, posters, preferences and API keys are only stored 
 
 Flowbit's window uses the web view of your system: [Microsoft Edge WebView2](https://learn.microsoft.com/en-us/legal/microsoft-edge/privacy) on Windows, where Windows' own settings for diagnostic data apply, and WebKitGTK on Linux. If WebView2 is missing, the installer downloads it from Microsoft. Videos play in mpv, which only connects to Flowbit on your own computer.
 
+## The website
+
+[Flowbit's website](https://general868.github.io/flowbit/) has no cookies, analytics or parts from other sites. It's hosted on GitHub Pages, so GitHub sees the IP address of visitors.
+
 ## Changes and questions
 
 Changes to this page are in [its history](https://github.com/GENERAL868/flowbit/commits/main/PRIVACY.md). Questions are welcome in [an issue](https://github.com/GENERAL868/flowbit/issues).

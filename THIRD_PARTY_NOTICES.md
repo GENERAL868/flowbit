@@ -11,6 +11,7 @@ them so the notices travel with the app.
 | librqbit 9.0.1, patched (`src-tauri/patches/librqbit`) | Apache-2.0 | https://github.com/ikatson/rqbit (changes: `patches/librqbit/PATCHES.md`) |
 | Manrope font | SIL Open Font License 1.1 (`ui/fonts/Manrope-OFL.txt`) | https://github.com/sharanda/manrope |
 | JetBrains Mono font | SIL Open Font License 1.1 (`ui/fonts/JetBrainsMono-OFL.txt`) | https://github.com/JetBrains/JetBrainsMono |
+| Readex Pro font, only on the website | SIL Open Font License 1.1 (`site/fonts/ReadexPro-OFL.txt`) | https://github.com/ThomasJockin/readexpro |
 
 mpv is a separate program that Flowbit starts; it is not linked into Flowbit. Its complete source
 code is available at the links above.

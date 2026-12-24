@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="{{lang}}" dir="{{dir}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <meta name="theme-color" content="#0B0E13">
+  <link rel="canonical" href="{{url}}{{path}}">
+  <link rel="alternate" hreflang="en" href="{{url}}">
+  <link rel="alternate" hreflang="ar" href="{{url}}ar/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{title}}">
+  <meta property="og:description" content="{{description}}">
+  <meta property="og:url" content="{{url}}{{path}}">
+  <meta property="og:image" content="{{url}}images/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="{{base}}images/icon.png">
+  <link rel="stylesheet" href="{{base}}site.css">
+  <script src="{{base}}site.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">{{skip}}</a>
+  <header class="top wrap">
+    <a class="brand" href="#main" dir="ltr">
+      <svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#181D26"/><g fill="#3DDC97"><rect x="15" y="14" width="10" height="10" rx="2.5"/><rect x="15" y="27" width="10" height="10" rx="2.5"/><rect x="15" y="40" width="10" height="10" rx="2.5"/><rect x="28" y="20.5" width="10" height="10" rx="2.5"/><rect x="28" y="33.5" width="10" height="10" rx="2.5"/></g><rect x="41" y="27" width="10" height="10" rx="2.5" fill="#E8ECF2"/></svg>
+      Flowbit</a>
+    <nav>
+      <a class="wide" href="#features">{{navFeatures}}</a>
+      <a class="wide" href="#download">{{navDownload}}</a>
+      <a class="wide" href="#questions">{{navQuestions}}</a>
+      <a href="{{repo}}" dir="ltr">GitHub</a>
+      <a href="{{otherPage}}" lang="{{otherLang}}" hreflang="{{otherLang}}">{{other}}</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap">
+      <h1>{{headline}}</h1>
+      <div class="pitch">
+        <p class="lead">{{lead}}</p>
+        <div class="actions">
+          <a class="btn" id="get" href="{{files}}-setup.exe" data-linux="{{getLinux}}" data-any="{{getAny}}">
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M4 19h16"/></svg><span>{{getWindows}}</span></a>
+          <a class="link" href="#download">{{allDownloads}}</a>
+        </div>
+        <p class="facts" id="facts" data-phone="{{phone}}">{{facts}}</p>
+      </div>
+      <picture id="demo">
+        <source media="(prefers-reduced-motion: reduce)" srcset="{{base}}images/home-{{lang}}.png">
+        <img class="shot" src="{{base}}images/demo-{{lang}}.webp" width="1800" height="1100" alt="{{demoAlt}}">
+      </picture>
+      <button type="button" class="motion" id="motion" data-play="{{playMotion}}" data-stop="{{stopMotion}}" hidden></button>
+    </section>
+
+    <section class="pieces wrap" id="features">
+      <div class="say">
+        <h2>{{piecesTitle}}</h2>
+        <p>{{piecesText}}</p>
+      </div>
+      <div class="player">
+        <div class="grid" id="grid" aria-hidden="true"></div>
+        <input type="range" id="seek" min="0" max="95" value="0" aria-label="{{piecesSeek}}">
+        <p class="hint">{{piecesHint}}</p>
+      </div>
+    </section>
+
+    <section class="feature wrap">
+      <div class="say">
+        <h2>{{libraryTitle}}</h2>
+        <p>{{libraryText}}</p>
+      </div>
+      <img class="shot" src="{{base}}images/library-{{lang}}.webp" width="1368" height="1000" loading="lazy" alt="{{libraryAlt}}">
+    </section>
+
+    <section class="feature flip wrap">
+      <div class="say">
+        <h2>{{subsTitle}}</h2>
+        <p>{{subsText}}</p>
+        <p>{{subsMore}}</p>
+      </div>
+      <img class="shot" src="{{base}}images/translator-{{lang}}.webp" width="1368" height="1000" loading="lazy" alt="{{subsAlt}}">
+    </section>
+
+    <section class="more wrap">
+      <h2>{{moreTitle}}</h2>
+      <ul>
+        {{more}}
+      </ul>
+    </section>
+
+    <section class="download" id="download">
+      <div class="wrap">
+        <h2>{{downloadTitle}}</h2>
+        <p>{{downloadText}}</p>
+        <div class="systems">
+          <div>
+            <h3 dir="ltr">Windows</h3>
+            <p class="small">{{winNote}}</p>
+            <a class="file main" href="{{files}}-setup.exe"><b>{{winSetup}}</b><span>{{winSetupNote}}</span><code>.exe</code></a>
+            <a class="file" href="{{files}}-portable.zip"><b>{{winPortable}}</b><span>{{winPortableNote}}</span><code>.zip</code></a>
+            <p class="warn"><strong>{{warnTitle}}</strong> {{warnText}}</p>
+          </div>
+          <div id="linux">
+            <h3 dir="ltr">Linux</h3>
+            <p class="small">{{linuxNote}}</p>
+            <a class="file" href="{{files}}-linux-amd64.deb"><b dir="ltr">DEB</b><span>{{debNote}}</span><code>.deb</code></a>
+            <a class="file" href="{{files}}-linux-x86_64.rpm"><b dir="ltr">RPM</b><span>{{rpmNote}}</span><code>.rpm</code></a>
+            <a class="file" href="{{files}}-linux-x86_64.AppImage"><b dir="ltr">AppImage</b><span>{{appimageNote}}</span><code>.AppImage</code></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="questions wrap" id="questions">
+      <h2>{{questionsTitle}}</h2>
+      <div>
+        {{questions}}
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>{{footNote}}</p>
+    <nav>
+      <a href="{{repo}}">{{footCode}}</a>
+      <a href="{{repo}}/blob/main/PRIVACY.md">{{footPrivacy}}</a>
+      <a href="{{repo}}/blob/main/{{footChangesFile}}">{{footChanges}}</a>
+      <a href="{{repo}}/blob/main/THIRD_PARTY_NOTICES.md">{{footLicenses}}</a>
+    </nav>
+  </footer>
+</body>
+</html>
