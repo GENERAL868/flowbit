@@ -1019,6 +1019,9 @@ impl Session {
                         warn!(?addr, ?kind, "error handing over incoming connection: {e:#}");
                     }
                 },
+                // Flowbit patch: with every place taken and a connection that failed, no branch
+                // is left, and select! panics without this
+                else => continue,
             }
         }
     }
