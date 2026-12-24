@@ -2,6 +2,18 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.2.3] - 2026-12-25
+
+### Changed
+
+- Arabic is rewritten all over Flowbit, in clear and consistent Modern Standard Arabic.
+
+### Security
+
+- The local server that streams to the player takes a limited number of connections at once, and
+  tells browsers that other sites may not embed its answers.
+- Tighter rules for what Flowbit's window may load.
+
 ## [0.2.2] - 2026-12-23
 
 ### Changed
@@ -146,6 +158,7 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.2.3]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.3
 [0.2.2]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.2
 [0.2.1]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.1
 [0.2.0]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.0
