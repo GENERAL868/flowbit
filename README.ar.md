@@ -128,7 +128,7 @@
 في <code dir="ltr">%LOCALAPPDATA%\app.flowbit.desktop</code> على ويندوز، و<code dir="ltr">~/.local/share/app.flowbit.desktop</code> على لينكس. أما النسخة المحمولة فتحفظها في مجلدها نفسه.
 </details>
 
-Flowbit أداة عامة الأغراض. يُرجى تنزيل المحتوى الذي يحق لك استخدامه ومشاركته فقط.
+Flowbit أداة عامة الأغراض. لا تنزّل ولا تشارك إلا ما يحق لك.
 
 ## سياسة التوقيع (Code signing policy)
 

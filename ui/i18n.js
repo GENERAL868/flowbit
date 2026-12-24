@@ -441,11 +441,11 @@ const STRINGS = {
 
     'meta.of': '{done} من {total}',
     'meta.file': 'ملف واحد',
-    'meta.files': 'عدد الملفات: {count}',
-    'eta.long': 'يتبقى أكثر من يوم',
-    'eta.hours': 'يتبقى {h} س {m} د',
-    'eta.minutes': 'يتبقى {m} د {s} ث',
-    'eta.seconds': 'يتبقى {s} ث',
+    'meta.files': 'ملف واحد|ملفان|{count} ملفات|{count} ملفًا|{count} ملف',
+    'eta.long': 'المتبقي: أكثر من يوم',
+    'eta.hours': 'المتبقي: {h} س {m} د',
+    'eta.minutes': 'المتبقي: {m} د {s} ث',
+    'eta.seconds': 'المتبقي: {s} ث',
 
     'act.play': 'تشغيل في mpv',
     'act.pause': 'إيقاف مؤقت',
@@ -473,7 +473,7 @@ const STRINGS = {
     'files.download': 'تنزيل {name}',
     'files.translate': 'ترجمة',
 
-    'bar.torrents': 'ملفات التورنت: {count} · النشطة: {active}',
+    'bar.torrents': 'تورنت واحد · النشط: {active}|ملفا تورنت · النشط: {active}|{count} ملفات تورنت · النشط: {active}|{count} ملف تورنت · النشط: {active}|{count} ملف تورنت · النشط: {active}',
     'bar.limit': 'حد السرعة: {limit}',
     'bar.off': 'بلا حد',
     'bar.port': 'المنفذ {port}',
@@ -645,7 +645,7 @@ const STRINGS = {
     'update.onQuit': 'عند إنهاء Flowbit',
     'update.restart': 'إعادة التشغيل والتحديث',
     'update.installing': 'جارٍ التثبيت…',
-    'update.portable': 'هذه هي النسخة المحمولة. نزّل النسخة الجديدة، ثم انسخ إليها مجلد «Portable Settings».',
+    'update.portable': 'أنت تستخدم النسخة المحمولة. نزّل النسخة الجديدة، ثم انسخ إليها مجلد «Portable Settings».',
     'update.package': 'نزّل الحزمة الجديدة وثبّتها كما في المرة الأولى.',
     'update.page': 'فتح صفحة التنزيل',
     'update.card': 'يتوفر تحديث',
@@ -687,12 +687,12 @@ const STRINGS = {
     'lib.continue': 'متابعة المشاهدة',
     'lib.watchedCount': 'شاهدت {watched} من {total}',
     'lib.episode': 'الحلقة {n}',
-    'lib.playNext': 'تشغيل التالية',
+    'lib.playNext': 'تشغيل الحلقة التالية',
     'lib.resumeAt': 'المتابعة من {time}',
     'lib.watchedBadge': 'شوهدت',
     'lib.markWatched': 'وضع علامة «شوهدت»',
     'lib.markUnwatched': 'إزالة علامة «شوهدت»',
-    'lib.downloading': 'نُزّل منها {percent}%',
+    'lib.downloading': 'اكتمل تنزيل {percent}%',
     'lib.empty': 'لا يوجد ما تشاهده بعد',
     'lib.emptyHint': 'تظهر هنا الفيديوهات والصوتيات التي تنزّلها، وتُجمع حلقات كل مسلسل معًا.',
     'lib.allWatched': 'شوهدت جميعها',
@@ -705,7 +705,7 @@ const STRINGS = {
     'tr.dropHint': 'أو أفلته في هذه النافذة',
     'tr.fromTorrents': 'من ملفات التورنت لديك',
     'tr.noneInTorrents': 'لا توجد ملفات ترجمة ضمن ملفات التورنت لديك',
-    'tr.fileInfo': '{format} · عدد العبارات: {count}',
+    'tr.fileInfo': '{format} · عبارة واحدة|{format} · عبارتان|{format} · {count} عبارات|{format} · {count} عبارة|{format} · {count} عبارة',
     'tr.target': 'الترجمة إلى',
     'tr.noOllama': 'برنامج Ollama لا يعمل. ثبّته من ollama.com ثم نزّل نموذجًا، مثل: ollama pull qwen2.5',
     'tr.rtl': 'ضبط الاتجاه من اليمين إلى اليسار',
@@ -775,7 +775,7 @@ const STRINGS = {
     'tr2.howTo': 'طريقة الإعداد',
     'tr2.keySavedMsg': 'حُفظ المفتاح',
     'tr2.keyRemovedMsg': 'أُزيل المفتاح',
-    'tr2.ollamaRunning': 'عدد النماذج المتاحة: {count}',
+    'tr2.ollamaRunning': 'نموذج واحد متاح|نموذجان متاحان|{count} نماذج متاحة|{count} نموذجًا متاحًا|{count} نموذج متاح',
     'guide.gemini': '<li>افتح Google AI Studio من الزر أعلاه، وسجّل الدخول بحسابك في Google.</li><li>اضغط <b>Create API key</b> وانسخ المفتاح.</li><li>الصقه في خانة مفتاح API واضغط <b>حفظ المفتاح</b>.</li><li>للخطة المجانية حد يومي. إذا بلغته، فانتظر بضع دقائق أو حتى اليوم التالي. وقد تستخدم Google نصوص الخطة المجانية لتحسين منتجاتها.</li>',
     'guide.groq': '<li>افتح لوحة تحكم Groq من الزر أعلاه، وأنشئ حسابًا مجانيًا.</li><li>اضغط <b>Create API Key</b> وانسخ المفتاح.</li><li>الصقه في خانة مفتاح API واضغط <b>حفظ المفتاح</b>.</li><li>النماذج المقترحة: <code>llama-3.3-70b-versatile</code> (الافتراضي) أو <code>qwen/qwen3-32b</code>.</li>',
     'guide.openrouter': '<li>افتح OpenRouter من الزر أعلاه، وأنشئ حسابًا مجانيًا.</li><li>أنشئ مفتاحًا وانسخه، ثم احفظه هنا.</li><li>استخدم نموذجًا ينتهي اسمه بـ <code>:free</code>. النموذج الافتراضي هو <code>meta-llama/llama-3.3-70b-instruct:free</code>. ويمكنك تصفّح النماذج المجانية من الزر الثاني.</li>',
@@ -807,8 +807,16 @@ function setLanguage (pref) {
   return currentLang
 }
 
+// Arabic counts have five forms: one, two, 3 to 10, 11 to 99, and the rest. Texts with
+// {count} may give them in that order, separated by |
+const FORMS = ['one', 'two', 'few', 'many', 'other']
+
 function t (key, vars) {
   let s = STRINGS[currentLang][key] ?? STRINGS.en[key] ?? key
+  if (vars && vars.count != null && s.includes('|')) {
+    const forms = s.split('|')
+    s = forms[FORMS.indexOf(new Intl.PluralRules(currentLang).select(vars.count))] ?? forms[forms.length - 1]
+  }
   // Keeps the dot in front of ".torrent" inside Arabic text
   if (currentLang === 'ar') s = s.replace(/\.torrent/g, '\u200e.torrent')
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m))
