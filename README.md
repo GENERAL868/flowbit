@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GENERAL868/flowbit/releases/download/v0.2.2/Flowbit-0.2.2-setup.exe"><img src="assets/download-windows.svg" height="48" alt="Download for Windows"></a>
+  <a href="https://github.com/GENERAL868/flowbit/releases/latest/download/Flowbit-setup.exe"><img src="assets/download-windows.svg" height="48" alt="Download for Windows"></a>
   &nbsp;
   <a href="#linux"><img src="assets/download-linux.svg" height="48" alt="Download for Linux"></a>
 </p>
@@ -69,7 +69,8 @@ Google Translate works with no setup. You can also use DeepL, LibreTranslate or 
 - **English and Arabic**, with a full right-to-left layout, in light and dark themes
 - **Select torrents** or all of them, and remove them together, with or without their files
 - **Share** your own files and folders, or create a `.torrent`
-- **Download and upload limits**, listening port and extra trackers
+- **Speed the way you want it:** connections per torrent, pieces requested at once, and download and upload limits
+- **Listening port** and extra trackers
 - **Stop when finished**, or keep seeding the torrents you choose
 - **Light in the tray:** about 60 MB with the window closed
 - **Updates itself** when you say so, and shows what's new first. It looks for new versions on GitHub once a day, which you can turn off

@@ -958,6 +958,11 @@ function renderPreferences () {
       <span class="input-group"><input type="number" min="0" step="50" class="mono" data-pref="${pref}" placeholder="${tt('prefs.unlimited')}" value="${Number(p[pref]) > 0 ? Number(p[pref]) : ''}">
       <span class="unit mono">KB/s</span></span></label>`
 
+  // Empty goes back to the number Flowbit starts with
+  const amount = (pref, label, hint, min, max, first) => `
+    <label class="pref-row"><span class="text"><span class="label">${tt(label)}</span><span class="hint">${tt(hint, { min, max, first })}</span></span>
+      <input type="number" min="${min}" max="${max}" class="input mono short" data-pref="${pref}" data-first="${first}" placeholder="${first}" value="${Number(p[pref])}"></label>`
+
   const port = state.snapshot && state.snapshot.listenPort ? ' ' + t('prefs.portNow', { port: state.snapshot.listenPort }) : ''
 
   $('content').dataset.page = 'preferences'
@@ -995,12 +1000,18 @@ function renderPreferences () {
       </section>
       <section class="pref-section"><h2>${tt('prefs.network')}</h2>
         <div class="pref-grid">${limit('downloadLimit', 'prefs.downLimit')}${limit('uploadLimit', 'prefs.upLimit')}</div>
+        ${amount('connections', 'prefs.connections', 'prefs.connectionsHint', 10, 500, 128)}
+        ${amount('requestWindow', 'prefs.requestWindow', 'prefs.requestWindowHint', 16, 512, 128)}
         <label class="pref-row"><span class="text"><span class="label">${tt('prefs.port')}</span><span class="hint">${tt('prefs.portHint')}${esc(port)}</span></span>
           <input type="number" min="0" max="65535" class="input mono short" data-pref="listenPort" value="${Number(p.listenPort) || 0}"></label>
       </section>
       <section class="pref-section"><h2>${tt('prefs.trackers')}</h2>
         <label class="field" style="padding:6px 0 18px"><span class="field-hint">${tt('prefs.trackersHint')}</span>
           <textarea class="input mono torrent-trackers" dir="ltr" rows="4" data-pref="trackers" spellcheck="false">${esc(p.trackers.join('\n'))}</textarea></label>
+      </section>
+      <section class="pref-section">
+        <div class="pref-row"><div class="text"><span class="label">${tt('prefs.restore')}</span><span class="hint">${tt('prefs.restoreHint')}</span></div>
+          <button type="button" class="btn" data-action="restore-prefs">${tt('prefs.restoreButton')}</button></div>
       </section>
       <p class="about">${tt('prefs.about', { version: info.version })}</p>
     </div>`
@@ -1027,7 +1038,10 @@ function updatePref (pref, value) {
 
 function prefValue (el) {
   if (el.type === 'checkbox') return el.checked
-  if (el.type === 'number') return Math.max(0, Math.round(Number(el.value) || 0))
+  if (el.type === 'number') {
+    const number = Math.round(Number(el.value)) || Number(el.dataset.first) || 0
+    return Math.min(Math.max(number, Number(el.min)), el.max ? Number(el.max) : 4e6)
+  }
   if (el.dataset.pref === 'trackers') return el.value.split('\n').map((s) => s.trim()).filter(Boolean)
   if (el.dataset.pref === 'subGlossary') return el.value
   return el.value.trim()
@@ -1146,6 +1160,12 @@ function renderModal () {
       <p>${tt('defaultApp.text')}</p>
       <div class="modal-actions"><button type="button" class="btn" data-action="close-modal">${tt('defaultApp.no')}</button>
         <button type="button" class="btn primary" data-action="accept-default">${tt('defaultApp.yes')}</button></div>`
+  }
+  if (m.id === 'restore-prefs') {
+    body = `<h1>${tt('prefs.restoreTitle')}</h1>
+      <p>${tt('prefs.restoreText')}</p>
+      <div class="modal-actions"><button type="button" class="btn cancel" data-action="close-modal">${tt('common.cancel')}</button>
+        <button type="button" class="btn primary" data-action="confirm-restore-prefs">${tt('prefs.restoreButton')}</button></div>`
   }
   if (m.id === 'update') body = renderUpdateModal()
   if (m.id === 'news') body = renderNews(m)
@@ -1606,6 +1626,18 @@ function handleAction (el, event) {
     }
     case 'set-pref':
       updatePref(el.dataset.pref, el.dataset.value)
+      break
+    case 'restore-prefs':
+      openModal({ id: 'restore-prefs' })
+      break
+    case 'confirm-restore-prefs':
+      closeModal()
+      clearTimeout(saveTimer)
+      act(invoke('restore_prefs'), (prefs) => {
+        state.info.prefs = prefs
+        renderPreferences()
+        showInfo(t('prefs.restored'))
+      })
       break
     case 'choose-download-dir':
       act(invoke('choose_download_dir'), (prefs) => {

@@ -10,6 +10,10 @@ pub struct Prefs {
     /// KB/s, 0 means unlimited
     pub download_limit: u32,
     pub upload_limit: u32,
+    /// Most people a torrent is connected to at once
+    pub connections: u32,
+    /// Blocks of 16 KB asked for at once from each of them
+    pub request_window: u32,
     /// "system", "light" or "dark"
     pub theme: String,
     pub minimize_to_tray: bool,
@@ -57,6 +61,8 @@ impl Default for Prefs {
             download_dir: default_download_dir().to_string_lossy().into_owned(),
             download_limit: 0,
             upload_limit: 0,
+            connections: 128,
+            request_window: 128,
             theme: "system".into(),
             minimize_to_tray: true,
             stop_seeding_when_done: true,
@@ -99,7 +105,39 @@ impl Prefs {
                 prefs.sub_ai_model = prefs.sub_model.clone();
             }
         }
-        prefs
+        prefs.within_bounds()
+    }
+
+    /// Numbers that could stop downloads, or use up the computer, are kept in a safe range:
+    /// prefs.json can be edited by hand, or damaged
+    pub fn within_bounds(mut self) -> Self {
+        self.connections = self.connections.clamp(10, 500);
+        self.request_window = self.request_window.clamp(16, 512);
+        self
+    }
+
+    /// Everything on the Preferences page as it is at first, except the language, the download
+    /// folder, and what belongs to the subtitle translator
+    pub fn restored(&self) -> Self {
+        let first = Self::default();
+        Self {
+            theme: first.theme,
+            download_limit: first.download_limit,
+            upload_limit: first.upload_limit,
+            connections: first.connections,
+            request_window: first.request_window,
+            minimize_to_tray: first.minimize_to_tray,
+            stop_seeding_when_done: first.stop_seeding_when_done,
+            sounds: first.sounds,
+            notifications: first.notifications,
+            check_updates: first.check_updates,
+            sort_by_name: first.sort_by_name,
+            subtitle_languages: first.subtitle_languages,
+            audio_languages: first.audio_languages,
+            listen_port: first.listen_port,
+            trackers: first.trackers,
+            ..self.clone()
+        }
     }
 
     pub fn save(&self, data_dir: &Path) -> anyhow::Result<()> {
@@ -120,4 +158,52 @@ fn default_download_dir() -> PathBuf {
     std::env::var_os("USERPROFILE")
         .map(|home| PathBuf::from(home).join("Downloads"))
         .unwrap_or_else(|| PathBuf::from("Downloads"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn numbers_stay_in_a_safe_range() {
+        let dir = std::env::temp_dir().join(format!("flowbit-prefs-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let load = |json: &str| {
+            std::fs::write(path(&dir), json).unwrap();
+            let p = Prefs::load(&dir);
+            (p.connections, p.request_window)
+        };
+        assert_eq!(load("{}"), (128, 128));
+        assert_eq!(load(r#"{"connections":0,"requestWindow":0}"#), (10, 16));
+        assert_eq!(
+            load(r#"{"connections":4294967295,"requestWindow":4294967295}"#),
+            (500, 512)
+        );
+        assert_eq!(
+            load(r#"{"connections":300,"requestWindow":256}"#),
+            (300, 256)
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn restoring_keeps_what_is_yours() {
+        let mine = Prefs {
+            language: "ar".into(),
+            download_dir: "D:/Mine".into(),
+            sub_glossary: "Aurora".into(),
+            handlers_set_up: true,
+            connections: 400,
+            upload_limit: 50,
+            trackers: vec!["udp://tracker.example:1".into()],
+            ..Prefs::default()
+        };
+        let restored = mine.restored();
+        assert_eq!(restored.language, "ar");
+        assert_eq!(restored.download_dir, "D:/Mine");
+        assert_eq!(restored.sub_glossary, "Aurora");
+        assert!(restored.handlers_set_up);
+        assert_eq!((restored.connections, restored.upload_limit), (128, 0));
+        assert!(restored.trackers.is_empty());
+    }
 }

@@ -83,6 +83,8 @@ impl Engine {
                 ..Default::default()
             }),
             ratelimits: limits(prefs),
+            peer_limit: Some(prefs.connections as usize),
+            peer_request_window: Some(prefs.request_window as usize),
             trackers: prefs
                 .trackers
                 .iter()

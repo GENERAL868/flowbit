@@ -2,6 +2,20 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- **More speed, if you want it.** Preferences → Speed & network has two new choices: how many
+  people each torrent connects to, and how many pieces Flowbit asks each of them for at once.
+  Both start at 128, as before.
+- A button that restores the default settings.
+
+### Security
+
+- Settings that could overload the computer or stop downloads are kept within safe limits, also
+  when the settings file is edited or damaged.
+
 ## [0.2.3] - 2026-12-25
 
 ### Changed
@@ -158,6 +172,7 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.3.0]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.0
 [0.2.3]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.3
 [0.2.2]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.2
 [0.2.1]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.1

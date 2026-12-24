@@ -152,6 +152,8 @@ pub struct Session {
     _disable_upload: bool,
     pub ipv4_only: bool,
     pub peer_limit: Option<usize>,
+    // Flowbit patch
+    peer_request_window: Option<usize>,
     client_name_and_version: String,
 }
 
@@ -469,6 +471,10 @@ pub struct SessionOptions {
     /// Default peer limit per torrent.
     pub peer_limit: Option<usize>,
 
+    /// Flowbit patch: how many 16 KB blocks to ask one peer for at once. Above 128, only from
+    /// peers that say they accept more.
+    pub peer_request_window: Option<usize>,
+
     #[cfg(feature = "disable-upload")]
     pub disable_upload: bool,
 
@@ -504,6 +510,7 @@ impl Default for SessionOptions {
             allowlist_url: None,
             trackers: HashSet::new(),
             peer_limit: None,
+            peer_request_window: None,
             #[cfg(feature = "disable-upload")]
             disable_upload: false,
             disable_local_service_discovery: false,
@@ -808,6 +815,7 @@ impl Session {
                 trackers: opts.trackers,
                 disable_trackers: opts.disable_trackers,
                 peer_limit: opts.peer_limit,
+                peer_request_window: opts.peer_request_window,
                 client_name_and_version,
 
                 #[cfg(feature = "disable-upload")]
@@ -1367,6 +1375,7 @@ impl Session {
                     ratelimits: opts.ratelimits,
                     initial_peers: opts.initial_peers.clone().unwrap_or_default(),
                     peer_limit: opts.peer_limit.or(self.peer_limit),
+                    peer_request_window: self.peer_request_window,
                     #[cfg(feature = "disable-upload")]
                     _disable_upload: self._disable_upload,
                 },
