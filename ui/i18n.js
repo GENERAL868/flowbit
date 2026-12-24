@@ -687,7 +687,7 @@ const STRINGS = {
     'lib.continue': 'متابعة المشاهدة',
     'lib.watchedCount': 'شاهدت {watched} من {total}',
     'lib.episode': 'الحلقة {n}',
-    'lib.playNext': 'تشغيل الحلقة التالية',
+    'lib.playNext': 'تشغيل التالي',
     'lib.resumeAt': 'المتابعة من {time}',
     'lib.watchedBadge': 'شوهدت',
     'lib.markWatched': 'وضع علامة «شوهدت»',
