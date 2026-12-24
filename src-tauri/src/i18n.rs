@@ -69,21 +69,21 @@ pub fn t(lang: &str, key: &str) -> &'static str {
         }
         "notify.done" => {
             if ar {
-                "اكتمل التحميل"
+                "اكتمل التنزيل"
             } else {
                 "Download finished"
             }
         }
         "notify.stopped" => {
             if ar {
-                "توقّف التنزيل بسبب خطأ"
+                "توقف التنزيل بسبب خطأ"
             } else {
                 "A download stopped with an error"
             }
         }
         "notify.nobody" => {
             if ar {
-                "لا أحد يشارك هذا التورنت الآن"
+                "لا أحد يشارك هذا التورنت حاليًا"
             } else {
                 "Nobody is sharing this torrent right now"
             }
@@ -97,7 +97,7 @@ pub fn t(lang: &str, key: &str) -> &'static str {
         }
         "notify.update" => {
             if ar {
-                "إصدار جديد من Flowbit"
+                "يتوفر إصدار جديد من Flowbit"
             } else {
                 "A new version of Flowbit is out"
             }
@@ -118,14 +118,14 @@ pub fn t(lang: &str, key: &str) -> &'static str {
         }
         "dialog.shareFolder" => {
             if ar {
-                "اختر مجلدًا لمشاركته"
+                "اختيار مجلد لمشاركته"
             } else {
                 "Choose a folder to share"
             }
         }
         "dialog.shareFile" => {
             if ar {
-                "اختر ملفًا لمشاركته"
+                "اختيار ملف لمشاركته"
             } else {
                 "Choose a file to share"
             }
@@ -139,21 +139,21 @@ pub fn t(lang: &str, key: &str) -> &'static str {
         }
         "dialog.downloadDir" => {
             if ar {
-                "اختر مكان التنزيلات"
+                "اختيار مجلد التنزيل"
             } else {
                 "Choose where downloads go"
             }
         }
         "dialog.openSubtitle" => {
             if ar {
-                "اختر ملف ترجمة"
+                "اختيار ملف ترجمة"
             } else {
                 "Choose a subtitle file"
             }
         }
         "dialog.saveSubtitle" => {
             if ar {
-                "حفظ الترجمة"
+                "حفظ ملف الترجمة"
             } else {
                 "Save the translated subtitles"
             }
@@ -174,7 +174,7 @@ pub fn t(lang: &str, key: &str) -> &'static str {
         }
         "err.noMpv" => {
             if ar {
-                "المشغّل mpv غير مثبّت. ثبّته من مدير الحزم، مثلًا: sudo apt install mpv"
+                "مشغّل mpv غير مثبّت. ثبّته باستخدام مدير الحزم، مثل: sudo apt install mpv"
             } else {
                 "The mpv player isn't installed. Install it with your package manager, for example: sudo apt install mpv"
             }

@@ -5,12 +5,14 @@
 //! - URLs carry a random secret, so pages can't guess them to probe or embed files
 //! - the Host header must be 127.0.0.1 or localhost, which defeats DNS rebinding
 //! - only GET and HEAD, small request headers, and a time limit to send them
+//! - a limit on connections at once, so nothing can use up the app's memory and sockets
 
 use std::{io::SeekFrom, net::Ipv4Addr, path::Path, sync::Arc, time::Duration};
 
 use tokio::{
     io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
+    sync::Semaphore,
 };
 
 use crate::{
@@ -20,12 +22,16 @@ use crate::{
 
 const MAX_REQUEST_BYTES: usize = 8 * 1024;
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+/// Players need a few. More than a browser opens in all, so a website can't take every
+/// place and keep the player out.
+const MAX_CONNECTIONS: usize = 512;
 
 pub struct StreamServer {
     pub port: u16,
     pub secret: String,
     /// How long a client gets to send its request
     request_timeout: Duration,
+    max_connections: usize,
 }
 
 impl StreamServer {
@@ -41,6 +47,7 @@ impl StreamServer {
                 port,
                 secret,
                 request_timeout: REQUEST_TIMEOUT,
+                max_connections: MAX_CONNECTIONS,
             },
             listener,
         ))
@@ -59,6 +66,7 @@ impl StreamServer {
 }
 
 pub fn spawn(listener: TcpListener, server: Arc<StreamServer>, engine: std::sync::Weak<Engine>) {
+    let places = Arc::new(Semaphore::new(server.max_connections));
     tokio::spawn(async move {
         loop {
             let Ok((socket, _)) = listener.accept().await else {
@@ -66,9 +74,14 @@ pub fn spawn(listener: TcpListener, server: Arc<StreamServer>, engine: std::sync
                 tokio::time::sleep(Duration::from_millis(50)).await;
                 continue;
             };
+            // Full: closes this one, and the others go on
+            let Ok(place) = places.clone().try_acquire_owned() else {
+                continue;
+            };
             let server = server.clone();
             let engine = engine.clone();
             tokio::spawn(async move {
+                let _place = place;
                 let _ = handle(socket, &server, engine).await;
             });
         }
@@ -188,7 +201,7 @@ async fn write_head(
     headers: &[(&str, String)],
 ) -> anyhow::Result<()> {
     let mut head = format!(
-        "HTTP/1.1 {status} {reason}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\n"
+        "HTTP/1.1 {status} {reason}\r\nConnection: close\r\nX-Content-Type-Options: nosniff\r\nCross-Origin-Resource-Policy: same-origin\r\n"
     );
     for (k, v) in headers {
         head.push_str(&format!("{k}: {v}\r\n"));
@@ -297,6 +310,10 @@ mod tests {
     }
 
     async fn start() -> Target {
+        start_with(MAX_CONNECTIONS).await
+    }
+
+    async fn start_with(max_connections: usize) -> Target {
         let dir = crate::engine::TestDir::new("stream");
         let shared = dir.0.join("shared.mkv");
         std::fs::write(&shared, CONTENT).unwrap();
@@ -305,6 +322,7 @@ mod tests {
         let id = engine.share_quietly(&shared).await;
         let (mut server, listener) = StreamServer::bind(0, SECRET.into()).await.unwrap();
         server.request_timeout = Duration::from_millis(400);
+        server.max_connections = max_connections;
         let port = server.port;
         spawn(listener, Arc::new(server), Arc::downgrade(&engine));
         Target {
@@ -353,6 +371,7 @@ mod tests {
         assert_eq!(status(&answer), "200");
         assert!(answer.as_bytes().ends_with(CONTENT), "{answer}");
         assert!(answer.contains("X-Content-Type-Options: nosniff"));
+        assert!(answer.contains("Cross-Origin-Resource-Policy: same-origin"));
         // Without CORS headers, a page can't read what it managed to request
         assert!(!answer.to_lowercase().contains("access-control"));
 
@@ -364,6 +383,19 @@ mod tests {
             .await;
         assert_eq!(status(&answer), "206");
         assert!(answer.ends_with("\r\n\r\nonly"), "{answer}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn too_many_connections_are_closed() {
+        let t = start_with(2).await;
+        let first = TcpStream::connect(("127.0.0.1", t.port)).await.unwrap();
+        let second = TcpStream::connect(("127.0.0.1", t.port)).await.unwrap();
+        assert_eq!(status(&t.get(&t.path()).await), "closed");
+
+        // Their places are free again once they're gone
+        drop((first, second));
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert_eq!(status(&t.get(&t.path()).await), "200");
     }
 
     // DNS rebinding: a website's own domain pointed at 127.0.0.1 still sends its name
