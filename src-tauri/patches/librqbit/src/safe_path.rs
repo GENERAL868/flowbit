@@ -75,6 +75,8 @@ mod tests {
     fn test_safe_relative_path() {
         let p = safe_relative_path(["C:", "Windows", "evil.dll"].into_iter().map(Into::into)).unwrap();
         assert_eq!(p, PathBuf::from("C_").join("Windows").join("evil.dll"));
+        // Only Windows has drives
+        #[cfg(windows)]
         assert!(ensure_relative(Path::new("C:x")).is_err());
         assert!(ensure_relative(Path::new("..")).is_err());
     }

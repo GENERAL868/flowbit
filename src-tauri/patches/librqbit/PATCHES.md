@@ -14,6 +14,7 @@ Changes from the published crate, each marked "Flowbit patch" in the code:
 | `src/lib.rs` | Exports `safe_path`, `safe_url` and `safe_info`. |
 | `src/torrent_state/mod.rs` | File paths come from `safe_path::safe_relative_path`. |
 | `src/session.rs` | Torrent subfolder names go through `safe_path` too. Trackers on this computer are dropped, from magnet links and .torrent files, and HTTP trackers use the client from `safe_url`. Torrents, from files and from peers, go through `safe_info`. |
+| `src/create_torrent_file.rs` | New torrents have the right number of pieces when the files end exactly where a piece does, and when the last file is empty. |
 | `src/storage/filesystem/opened_file.rs` | `reopen_read_only()` and `lock_for_write()` (below). |
 | `src/storage/mod.rs`, `src/storage/filesystem/fs.rs`, `src/storage/middleware/*.rs` | New `TorrentStorage::on_file_completed()`. The filesystem storage reopens a finished file read-only, and reopens it for writing if it's ever written to again. A read/write handle kept on Windows stops other programs (Explorer's thumbnails, players, antivirus) from opening the file with read-only sharing. |
 | `src/torrent_state/live/mod.rs`, `src/torrent_state/initializing.rs` | Call `on_file_completed()` when a file's last piece is verified, and at startup for files that are already complete. Both places had a comment saying files are reopened read-only, but no code did it. |

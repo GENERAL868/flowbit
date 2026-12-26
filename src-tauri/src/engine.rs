@@ -957,6 +957,22 @@ mod tests {
         assert!(engine.pending.list().is_empty());
     }
 
+    // The engine gave these one piece too many, or too few
+    #[tokio::test(flavor = "multi_thread")]
+    async fn files_that_end_where_a_piece_does_can_be_shared() {
+        let dir = TestDir::new("exact");
+        let engine = Engine::offline(&dir.0).await;
+        let image = dir.0.join("disk.iso");
+        std::fs::write(&image, vec![1; 4 * 1024 * 1024]).unwrap();
+        engine.share_quietly(&image).await;
+        let folder = dir.0.join("folder");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("a.txt"), "text").unwrap();
+        std::fs::write(folder.join("z.txt"), "").unwrap();
+        engine.share_quietly(&folder).await;
+        assert_eq!(engine.list().len(), 2);
+    }
+
     #[test]
     fn torrents_made_for_the_web() {
         let with = |extra: &str| {

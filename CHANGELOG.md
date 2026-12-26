@@ -14,6 +14,8 @@ All notable changes to Flowbit. Versions follow [Semantic Versioning](https://se
 
 - Playing something while Flowbit is still checking its files waits for the check, instead of
   failing.
+- Sharing a file works whatever its size is. It failed for some sizes that are common in disk
+  images.
 - Choosing which files to download could, rarely, make a torrent hang.
 - People whose first message arrives in several parts are no longer turned away.
 
