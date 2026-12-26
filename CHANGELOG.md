@@ -2,6 +2,26 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.1] - 2026-12-26
+
+### Changed
+
+- The torrent engine, librqbit, is now version 9.1.0.
+- Arabic counts files, torrents and subtitle lines the way Arabic does, and more of its texts are
+  clearer.
+
+### Fixed
+
+- Playing something while Flowbit is still checking its files waits for the check, instead of
+  failing.
+- Choosing which files to download could, rarely, make a torrent hang.
+- People whose first message arrives in several parts are no longer turned away.
+
+### Security
+
+- All of Flowbit's own safety changes to the engine were gone through again on the new version. New
+  tests attack Flowbit in the two ways that 0.3.0 fixed, over a real connection.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added
@@ -177,6 +197,7 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.3.1]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.1
 [0.3.0]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.0
 [0.2.3]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.3
 [0.2.2]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.2

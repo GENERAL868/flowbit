@@ -1,4 +1,4 @@
-//! Flowbit patch (new file, not part of librqbit 9.0.1): safe local paths from torrent file names.
+//! Flowbit patch (new file, not part of librqbit): safe local paths from torrent file names.
 //!
 //! Torrent metadata only rejected ".." and path separators inside a name. On Windows
 //! that isn't enough: a component like "C:evil.exe" makes `PathBuf::push` replace the
