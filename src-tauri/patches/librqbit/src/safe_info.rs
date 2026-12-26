@@ -5,11 +5,20 @@
 //! checking. A torrent with a piece length of 0, as a .torrent file or from the peers of
 //! a magnet link, stopped the whole app.
 
+use std::ops::Range;
+
 use anyhow::{Context, ensure};
 use librqbit_core::{
     constants::CHUNK_SIZE,
     torrent_metainfo::{TorrentMetaV1Info, ValidatedTorrentMetaV1Info},
 };
+
+/// Where a piece of the torrent's description is in it, when a peer asks for one. None when
+/// there's no such piece.
+pub fn metadata_piece(piece: u32, size: usize) -> Option<Range<usize>> {
+    let start = (piece as usize).checked_mul(CHUNK_SIZE as usize)?;
+    (start < size).then(|| start..size.min(start + CHUNK_SIZE as usize))
+}
 
 /// Use this instead of `TorrentMetaV1Info::validate`
 pub fn validate<B: AsRef<[u8]>>(

@@ -40,6 +40,7 @@ What a malicious torrent, magnet link or website could do, and what stops it:
 | A magnet link with `tr=http://127.0.0.1:…` trackers making the app send requests to local services (SSRF) | Trackers on this computer are removed from magnet links and `.torrent` files, in every spelling (`127.1`, `0x7f000001`…). HTTP trackers and `.torrent` links can't reach it through a redirect or a domain name either |
 | Clicking a `.exe`, `.bat`, `.lnk`, `.ps1`… (on Linux an executable, `.desktop` or `.sh` file) from a torrent runs it | Programs and scripts are shown in their folder instead of being opened; on Windows other downloads get the Mark of the Web |
 | A magnet link made to crash the app or use up its memory | Magnet links are rebuilt from the parts Flowbit knows, with a valid info hash and a limited file list, before the engine sees them |
+| Someone sharing the same torrent, or reaching Flowbit's port, who sends requests or connections made to stop the app | Requests for data that doesn't exist are refused, and connections that never finish only take their own place (`patches/librqbit/PATCHES.md`) |
 | A broken torrent, from a file or from the peers of a magnet link, that stops the app | Sizes are checked before the engine calculates with them (`patches/librqbit/src/safe_info.rs`) |
 | Dropping a file by mistake shares it publicly at once | Sharing dropped files and folders asks first |
 | Pasted text or the `add` command reading any local file | Only magnet links, http(s) links, info hashes, and `.torrent` files up to 20 MB |

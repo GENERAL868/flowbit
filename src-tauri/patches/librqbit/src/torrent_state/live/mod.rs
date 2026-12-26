@@ -55,11 +55,10 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::{Context, bail};
+use anyhow::Context;
 use buffers::{ByteBuf, ByteBufOwned};
 use clone_to_owned::CloneToOwned;
 use librqbit_core::{
-    constants::CHUNK_SIZE,
     hash_id::Id20,
     lengths::{ChunkInfo, Lengths, ValidPieceIndex},
     spawn_utils::spawn_with_cancel,
@@ -2014,21 +2013,15 @@ impl PeerHandler {
         if metadata_size == 0 {
             anyhow::bail!("peer requested for info metadata but we don't have it")
         }
-        let total_pieces: usize = (metadata_size as u64)
-            .div_ceil(CHUNK_SIZE as u64)
-            .try_into()?;
-
-        if piece_id as usize > total_pieces {
-            bail!("piece out of bounds")
-        }
-
-        let offset = piece_id * CHUNK_SIZE;
-        let end = (offset + CHUNK_SIZE).min(data.len().try_into()?);
+        // Flowbit patch: the check let through the first piece after the end, and slicing
+        // there stopped the whole app
+        let range =
+            crate::safe_info::metadata_piece(piece_id, metadata_size).context("piece out of bounds")?;
         let total_size: u32 = data
             .len()
             .try_into()
             .context("can't send metadata: len doesn't fit into u32")?;
-        let data = data.slice(offset as usize..end as usize);
+        let data = data.slice(range);
 
         self.tx
             .send(WriterRequest::UtMetadata(UtMetadata::Data(
