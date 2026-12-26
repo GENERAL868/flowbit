@@ -9,9 +9,9 @@ use std::{
 use anyhow::Context;
 use librqbit::{
     api::TorrentIdOrHash, dht::DhtPersistenceConfig, limits::LimitsConfig, AddTorrent,
-    AddTorrentOptions, AddTorrentResponse, CreateTorrentOptions, DhtSessionConfig, ListenerMode,
-    ListenerOptions, ManagedTorrent, Session, SessionOptions, SessionPersistenceConfig,
-    TorrentStatsState,
+    AddTorrentOptions, AddTorrentResponse, ConnectionOptions, CreateTorrentOptions,
+    DhtSessionConfig, ListenerMode, ListenerOptions, ManagedTorrent, PeerConnectionOptions,
+    Session, SessionOptions, SessionPersistenceConfig, TorrentStatsState,
 };
 use serde::Serialize;
 
@@ -84,7 +84,13 @@ impl Engine {
             }),
             ratelimits: limits(prefs),
             peer_limit: Some(prefs.connections as usize),
-            peer_request_window: Some(prefs.request_window as usize),
+            connect: Some(ConnectionOptions {
+                peer_opts: Some(PeerConnectionOptions {
+                    max_request_window: Some(prefs.request_window as usize),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }),
             trackers: prefs
                 .trackers
                 .iter()
@@ -588,11 +594,15 @@ impl Drop for TestDir {
 impl Engine {
     /// An engine that doesn't touch the network: no DHT, trackers or incoming peers
     pub async fn offline(download_dir: &Path) -> Self {
+        Self::for_tests(download_dir, None).await
+    }
+
+    async fn for_tests(download_dir: &Path, listen: Option<ListenerOptions>) -> Self {
         let session = Session::new_with_opts(
             download_dir.to_owned(),
             SessionOptions {
                 dht: None,
-                listen: None,
+                listen,
                 disable_trackers: true,
                 disable_local_service_discovery: true,
                 ..Default::default()
@@ -631,6 +641,17 @@ impl Engine {
 
 #[cfg(test)]
 mod tests {
+    use std::{
+        net::{Ipv4Addr, SocketAddr},
+        sync::atomic::{AtomicBool, Ordering},
+        time::Duration,
+    };
+
+    use tokio::{
+        io::{AsyncReadExt, AsyncWriteExt},
+        net::TcpStream,
+    };
+
     use super::*;
 
     /// A .torrent file whose name and file paths can be anything
@@ -653,18 +674,97 @@ mod tests {
         out
     }
 
-    #[test]
-    fn peers_only_get_pieces_that_exist() {
-        use librqbit::safe_info::metadata_piece;
-        const PIECE: usize = 16 * 1024;
-        assert_eq!(metadata_piece(0, 100), Some(0..100));
-        assert_eq!(metadata_piece(1, PIECE + 5), Some(PIECE..PIECE + 5));
-        // The first one after the end, which used to stop the app
-        assert_eq!(metadata_piece(1, 100), None);
-        assert_eq!(metadata_piece(1, PIECE), None);
-        assert_eq!(metadata_piece(2, PIECE + 5), None);
-        assert_eq!(metadata_piece(u32::MAX, PIECE), None);
-        assert_eq!(metadata_piece(0, 0), None);
+    /// Another person sharing a torrent, who sends whatever they like
+    struct Peer(TcpStream);
+
+    impl Peer {
+        async fn connect(addr: SocketAddr, info_hash: [u8; 20]) -> std::io::Result<Self> {
+            let mut socket = TcpStream::connect(addr).await?;
+            let mut hello = b"\x13BitTorrent protocol\0\0\0\0\0\x10\0\0".to_vec();
+            hello.extend_from_slice(&info_hash);
+            hello.extend_from_slice(b"-XX0000-an-attacker!");
+            socket.write_all(&hello).await?;
+            socket.read_exact(&mut [0; 68]).await?;
+            Ok(Self(socket))
+        }
+
+        /// Sends an extension message (BEP 10)
+        async fn send(&mut self, id: u8, body: &str) {
+            let mut message = (body.len() as u32 + 2).to_be_bytes().to_vec();
+            message.extend_from_slice(&[20, id]);
+            message.extend_from_slice(body.as_bytes());
+            self.0.write_all(&message).await.unwrap();
+        }
+
+        /// The next message, or None once Flowbit hangs up
+        async fn receive(&mut self) -> Option<Vec<u8>> {
+            let len = self.0.read_u32().await.ok()?;
+            let mut message = vec![0; len as usize];
+            self.0.read_exact(&mut message).await.ok()?;
+            Some(message)
+        }
+    }
+
+    /// An engine that shares one file and takes a few connections at once from this computer
+    async fn sharing(dir: &TestDir) -> (Engine, SocketAddr, [u8; 20]) {
+        let listen = ListenerOptions {
+            listen_addr: (Ipv4Addr::LOCALHOST, 0).into(),
+            max_pending_incoming_handshake_checks: PLACES,
+            ..Default::default()
+        };
+        let engine = Engine::for_tests(&dir.0, Some(listen)).await;
+        let file = dir.0.join("shared.mkv");
+        std::fs::write(&file, "shared").unwrap();
+        let id = engine.share_quietly(&file).await;
+        let info_hash = engine.handle(id).unwrap().info_hash().0;
+        let addr = engine.session.listen_addr().unwrap();
+        (engine, addr, info_hash)
+    }
+
+    const PLACES: usize = 8;
+    const PATIENCE: Duration = Duration::from_secs(20);
+
+    // Before 0.3.0 this closed the app: a panic anywhere does, outside the tests
+    #[tokio::test(flavor = "multi_thread")]
+    async fn asking_for_a_missing_part_of_the_description_is_refused() {
+        static PANICKED: AtomicBool = AtomicBool::new(false);
+        let print = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            PANICKED.store(true, Ordering::SeqCst);
+            print(info);
+        }));
+
+        let dir = TestDir::new("description");
+        let (_engine, addr, info_hash) = sharing(&dir).await;
+        let attack = async {
+            let mut peer = Peer::connect(addr, info_hash).await.unwrap();
+            peer.send(0, "d1:md11:ut_metadatai2eee").await;
+            // The first part exists: Flowbit sends it
+            peer.send(3, "d8:msg_typei0e5:piecei0ee").await;
+            while !peer.receive().await.unwrap().starts_with(&[20, 2]) {}
+            // The one after the end doesn't: Flowbit hangs up
+            peer.send(3, "d8:msg_typei0e5:piecei1ee").await;
+            while peer.receive().await.is_some() {}
+        };
+        tokio::time::timeout(PATIENCE, attack).await.unwrap();
+        assert!(!PANICKED.load(Ordering::SeqCst));
+    }
+
+    // Before 0.3.0 this closed the app too
+    #[tokio::test(flavor = "multi_thread")]
+    async fn unfinished_connections_dont_stop_new_ones() {
+        let dir = TestDir::new("unfinished");
+        let (_engine, addr, info_hash) = sharing(&dir).await;
+        let mut silent = Vec::new();
+        for _ in 0..PLACES {
+            silent.push(TcpStream::connect(addr).await.unwrap());
+        }
+        // Once every place is taken, one of them gives up
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        silent.pop();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let peer = tokio::time::timeout(PATIENCE, Peer::connect(addr, info_hash)).await;
+        assert!(peer.unwrap().is_ok());
     }
 
     const HOSTILE: &[&str] = &[
@@ -855,6 +955,22 @@ mod tests {
         engine.pending.cancel(listed[0].id);
         assert_eq!(code(task.await.unwrap()), "cancelled");
         assert!(engine.pending.list().is_empty());
+    }
+
+    // The engine gave these one piece too many, or too few
+    #[tokio::test(flavor = "multi_thread")]
+    async fn files_that_end_where_a_piece_does_can_be_shared() {
+        let dir = TestDir::new("exact");
+        let engine = Engine::offline(&dir.0).await;
+        let image = dir.0.join("disk.iso");
+        std::fs::write(&image, vec![1; 4 * 1024 * 1024]).unwrap();
+        engine.share_quietly(&image).await;
+        let folder = dir.0.join("folder");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("a.txt"), "text").unwrap();
+        std::fs::write(folder.join("z.txt"), "").unwrap();
+        engine.share_quietly(&folder).await;
+        assert_eq!(engine.list().len(), 2);
     }
 
     #[test]

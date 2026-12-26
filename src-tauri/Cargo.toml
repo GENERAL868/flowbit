@@ -1,6 +1,6 @@
 [package]
 name = "flowbit"
-version = "0.3.0"
+version = "0.3.1"
 description = "Streaming torrent client"
 authors = ["Flowbit contributors"]
 license = "MIT"
@@ -27,7 +27,7 @@ tauri-plugin-notification = "=2.8.1"
 tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["rustls-tls", "system-proxy"] }
 semver = { version = "1", features = ["serde"] }
 # rust-tls: SHA-1 from ring instead of the unmaintained crypto-hash crate
-librqbit = { version = "=9.0.1", default-features = false, features = ["rust-tls"] }
+librqbit = { version = "=9.1.0", default-features = false, features = ["rust-tls"] }
 tokio = { version = "=1.54.2", features = ["rt-multi-thread", "macros", "sync", "time", "net", "process", "fs", "io-util"] }
 # Already built for librqbit; used by the subtitle translator
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
@@ -47,8 +47,7 @@ winreg = "=0.56.0"
 webview2-com = "=0.39.1"
 windows = "=0.62.2"
 
-# librqbit 9.0.1 with a fix for marking downloads sparse on Windows (see
-# patches/librqbit/src/storage/filesystem/opened_file.rs, try_mark_sparse)
+# librqbit 9.1.0 with Flowbit's changes, listed in patches/librqbit/PATCHES.md
 [patch.crates-io]
 librqbit = { path = "patches/librqbit" }
 

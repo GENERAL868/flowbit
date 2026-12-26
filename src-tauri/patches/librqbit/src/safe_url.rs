@@ -1,4 +1,4 @@
-//! Flowbit patch (new file, not part of librqbit 9.0.1): keeps links and trackers from
+//! Flowbit patch (new file, not part of librqbit): keeps links and trackers from
 //! reaching services on this computer.
 //!
 //! Magnet links and .torrent files come from strangers and name the servers to contact.

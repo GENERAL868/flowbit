@@ -55,10 +55,11 @@ use std::{
     time::{Duration, Instant},
 };
 
-use anyhow::Context;
+use anyhow::{Context, bail};
 use buffers::{ByteBuf, ByteBufOwned};
 use clone_to_owned::CloneToOwned;
 use librqbit_core::{
+    constants::CHUNK_SIZE,
     hash_id::Id20,
     lengths::{ChunkInfo, Lengths, ValidPieceIndex},
     spawn_utils::spawn_with_cancel,
@@ -216,6 +217,14 @@ pub struct TorrentStateLive {
 }
 
 impl TorrentStateLive {
+    fn max_request_window(&self) -> usize {
+        self.shared
+            .options
+            .peer_max_request_window
+            .unwrap_or(DEFAULT_PEER_REQUEST_WINDOW)
+            .max(1)
+    }
+
     pub(crate) fn new(
         paused: TorrentStatePaused,
         fatal_errors_tx: tokio::sync::oneshot::Sender<anyhow::Error>,
@@ -460,14 +469,6 @@ impl TorrentStateLive {
             let _ = tx.send(WriterRequest::ReadChunkRequest(ci));
         }
         Ok(())
-    }
-
-    // Flowbit patch
-    fn max_request_window(&self) -> usize {
-        self.shared
-            .options
-            .peer_request_window
-            .unwrap_or(DEFAULT_PEER_REQUEST_WINDOW)
     }
 
     async fn task_manage_incoming_peer(
@@ -809,9 +810,13 @@ impl TorrentStateLive {
     }
 
     pub(crate) fn update_only_files(&self, only_files: &HashSet<usize>) -> anyhow::Result<()> {
-        let mut g = self.lock_write("update_only_files");
-        let pt = g.get_pieces_mut()?;
-        let hns = pt.update_only_files(&self.metadata.file_infos, only_files)?;
+        let hns = self
+            .lock_write("update_only_files")
+            .get_pieces_mut()?
+            .update_only_files(&self.metadata.file_infos, only_files)?;
+        // With the state lock released. A dying peer holds its shard of the peer table
+        // while it asks whether the torrent is finished (on_peer_died), so touching the
+        // table under the state lock is the reverse order, and the two deadlock.
         if !hns.finished() {
             self.reconnect_all_not_needed_peers();
         }
@@ -1014,12 +1019,12 @@ struct PeerFlowControl {
 }
 
 impl PeerFlowControl {
-    // Flowbit patch: `max` is configurable. Peers drop requests beyond what they accept, so
-    // it only goes above the default once they say so in the extended handshake.
-    fn new(max: usize) -> Self {
+    fn new(max_request_window: usize) -> Self {
         Self {
             i_am_choked: true,
-            request_window: max.min(DEFAULT_PEER_REQUEST_WINDOW),
+            // Flowbit patch: peers drop requests beyond what they accept, so it only goes above
+            // the default once they say so in the extended handshake
+            request_window: max_request_window.min(DEFAULT_PEER_REQUEST_WINDOW),
         }
     }
 }
@@ -1559,11 +1564,10 @@ impl PeerHandler {
                     }
                 };
                 trace!("updated bitfield with have={}", have);
-                if let Some(true) = live
-                    .bitfield
-                    .get(..self.state.lengths.total_pieces() as usize)
-                    .map(|s| s.all())
-                {
+                self.state
+                    .peers
+                    .update_seeder_flag(live, self.state.lengths.total_pieces() as usize);
+                if live.seeder {
                     debug!("peer has full torrent");
                 }
             });
@@ -1585,7 +1589,9 @@ impl PeerHandler {
         {
             debug!("peer has full torrent");
         }
-        self.state.peers.update_bitfield(self.addr, bf);
+        self.state
+            .peers
+            .update_bitfield(self.addr, bf, self.state.lengths.total_pieces() as usize);
         self.on_bitfield_notify.notify_waiters();
         Ok(())
     }
@@ -2013,15 +2019,21 @@ impl PeerHandler {
         if metadata_size == 0 {
             anyhow::bail!("peer requested for info metadata but we don't have it")
         }
-        // Flowbit patch: the check let through the first piece after the end, and slicing
-        // there stopped the whole app
-        let range =
-            crate::safe_info::metadata_piece(piece_id, metadata_size).context("piece out of bounds")?;
+        let total_pieces: usize = (metadata_size as u64)
+            .div_ceil(CHUNK_SIZE as u64)
+            .try_into()?;
+
+        if piece_id as usize >= total_pieces {
+            bail!("piece out of bounds")
+        }
+
+        let offset = piece_id * CHUNK_SIZE;
+        let end = (offset + CHUNK_SIZE).min(data.len().try_into()?);
         let total_size: u32 = data
             .len()
             .try_into()
             .context("can't send metadata: len doesn't fit into u32")?;
-        let data = data.slice(range);
+        let data = data.slice(offset as usize..end as usize);
 
         self.tx
             .send(WriterRequest::UtMetadata(UtMetadata::Data(

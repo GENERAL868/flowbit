@@ -154,7 +154,10 @@ async fn create_torrent_raw<'a>(
         }
     }
 
-    if remaining_piece_length > 0 && length > 0 {
+    // Flowbit patch: only when the last piece is partly filled. This added one piece too many
+    // when the files end exactly where a piece does, and left out the last one when the last
+    // file is empty.
+    if remaining_piece_length < piece_length {
         piece_hashes.extend_from_slice(&piece_checksum.finish());
     }
     Ok(CreateTorrentRawResult {

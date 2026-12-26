@@ -8,7 +8,7 @@ them so the notices travel with the app.
 | Component | License | Source |
 |---|---|---|
 | mpv (`resources/mpv/mpv.exe`), Windows build 20261018 | GPL-2.0-or-later | https://github.com/mpv-player/mpv, built by https://github.com/shinchiro/mpv-winbuild-cmake |
-| librqbit 9.0.1, patched (`src-tauri/patches/librqbit`) | Apache-2.0 | https://github.com/ikatson/rqbit (changes: `patches/librqbit/PATCHES.md`) |
+| librqbit 9.1.0, patched (`src-tauri/patches/librqbit`) | Apache-2.0 | https://github.com/ikatson/rqbit (changes: `patches/librqbit/PATCHES.md`) |
 | Manrope font | SIL Open Font License 1.1 (`ui/fonts/Manrope-OFL.txt`) | https://github.com/sharanda/manrope |
 | JetBrains Mono font | SIL Open Font License 1.1 (`ui/fonts/JetBrainsMono-OFL.txt`) | https://github.com/JetBrains/JetBrainsMono |
 | Readex Pro font, only on the website | SIL Open Font License 1.1 (`site/fonts/ReadexPro-OFL.txt`) | https://github.com/ThomasJockin/readexpro |
@@ -179,7 +179,7 @@ source package on https://crates.io.
 | lazy_static | 1.5.1 | MIT OR Apache-2.0 | https://github.com/rust-lang-nursery/lazy-static.rs |
 | leaky-bucket | 1.1.2 | MIT OR Apache-2.0 | https://github.com/udoprog/leaky-bucket |
 | libc | 0.2.191 | MIT OR Apache-2.0 | https://github.com/rust-lang/libc |
-| librqbit | 9.0.1 | Apache-2.0 | https://github.com/ikatson/rqbit |
+| librqbit | 9.1.0 | Apache-2.0 | https://github.com/ikatson/rqbit |
 | librqbit-bencode | 9.1.0 | Apache-2.0 | https://github.com/ikatson/rqbit |
 | librqbit-buffers | 9.1.0 | Apache-2.0 |  |
 | librqbit-clone-to-owned | 9.1.0 | Apache-2.0 |  |

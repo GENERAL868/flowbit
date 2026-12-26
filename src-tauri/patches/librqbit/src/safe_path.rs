@@ -1,4 +1,4 @@
-//! Flowbit patch (new file, not part of librqbit 9.0.1): safe local paths from torrent file names.
+//! Flowbit patch (new file, not part of librqbit): safe local paths from torrent file names.
 //!
 //! Torrent metadata only rejected ".." and path separators inside a name. On Windows
 //! that isn't enough: a component like "C:evil.exe" makes `PathBuf::push` replace the
@@ -75,6 +75,8 @@ mod tests {
     fn test_safe_relative_path() {
         let p = safe_relative_path(["C:", "Windows", "evil.dll"].into_iter().map(Into::into)).unwrap();
         assert_eq!(p, PathBuf::from("C_").join("Windows").join("evil.dll"));
+        // Only Windows has drives
+        #[cfg(windows)]
         assert!(ensure_relative(Path::new("C:x")).is_err());
         assert!(ensure_relative(Path::new("..")).is_err());
     }

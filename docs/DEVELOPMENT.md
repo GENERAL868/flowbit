@@ -35,7 +35,7 @@ src-tauri/resources/   mpv's config, .torrent file icon (and mpv.exe, see below)
 src-tauri/installer-hooks.nsh   what uninstalling on Windows cleans up
 src-tauri/tauri.linux.conf.json   Linux packages: deb, rpm, AppImage
 src-tauri/fuzz/         fuzz targets for everything that reads input from outside
-src-tauri/patches/     librqbit 9.0.1 with Windows fixes (see patches/librqbit/PATCHES.md)
+src-tauri/patches/     librqbit 9.1.0 with Windows fixes (see patches/librqbit/PATCHES.md)
 ```
 
 ## Building
@@ -107,7 +107,7 @@ The targets are `links`, `request`, `subtitles` and `torrent`.
 
 ## Notes
 
-- **Stack:** librqbit 9.0.1 for torrents; Tauri 2 on the system's webview (WebView2 on Windows, WebKitGTK on Linux); mpv for playback, bundled on Windows and the system's on Linux; plain JavaScript in `ui/`, with no build step.
+- **Stack:** librqbit 9.1.0 for torrents; Tauri 2 on the system's webview (WebView2 on Windows, WebKitGTK on Linux); mpv for playback, bundled on Windows and the system's on Linux; plain JavaScript in `ui/`, with no build step.
 - **Data:** `%LOCALAPPDATA%\app.flowbit.desktop` on Windows, `~/.local/share/app.flowbit.desktop` on Linux (prefs, session, DHT, library, webview data). A `Portable Settings` folder next to `Flowbit.exe` makes it portable. `FLOWBIT_DATA_DIR` overrides both, for tests.
 - **Streaming:** a small server (`src/stream_server.rs`) on `127.0.0.1:52525` (or a random port if taken). The fixed port and a secret kept in `stream-secret` keep stream URLs stable, so mpv remembers where you stopped watching.
 - **TCP only:** librqbit marks uTP as experimental.
