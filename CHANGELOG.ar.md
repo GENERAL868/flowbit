@@ -3,6 +3,17 @@
 What Flowbit shows in Arabic about new versions. It has the same versions and points as
 [CHANGELOG.md](CHANGELOG.md), from 0.2.0 on.
 
+## [0.3.2] - 2026-12-28
+
+### Changed
+
+- حُدّث المشغّل mpv على ويندوز إلى إصدار 10 ديسمبر 2026.
+
+### Security
+
+- أصبح فتح الروابط المغناطيسية أشد تدقيقًا فيما يرسله الآخرون، وضمن حد معيّن من الذاكرة.
+- حُدّثت مكتبة `zbus`، التي تصل Flowbit بسطح المكتب على لينكس، لمعالجة ثغرة معروفة (RUSTSEC-2026-0724).
+
 ## [0.3.1] - 2026-12-26
 
 ### Changed

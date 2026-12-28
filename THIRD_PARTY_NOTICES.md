@@ -7,7 +7,7 @@ them so the notices travel with the app.
 
 | Component | License | Source |
 |---|---|---|
-| mpv (`resources/mpv/mpv.exe`), Windows build 20261018 | GPL-2.0-or-later | https://github.com/mpv-player/mpv, built by https://github.com/shinchiro/mpv-winbuild-cmake |
+| mpv (`resources/mpv/mpv.exe`), Windows build 20261210 | GPL-2.0-or-later | https://github.com/mpv-player/mpv, built by https://github.com/shinchiro/mpv-winbuild-cmake |
 | librqbit 9.1.0, patched (`src-tauri/patches/librqbit`) | Apache-2.0 | https://github.com/ikatson/rqbit (changes: `patches/librqbit/PATCHES.md`) |
 | Manrope font | SIL Open Font License 1.1 (`ui/fonts/Manrope-OFL.txt`) | https://github.com/sharanda/manrope |
 | JetBrains Mono font | SIL Open Font License 1.1 (`ui/fonts/JetBrainsMono-OFL.txt`) | https://github.com/JetBrains/JetBrainsMono |

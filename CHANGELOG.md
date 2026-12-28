@@ -2,6 +2,19 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.2] - 2026-12-28
+
+### Changed
+
+- The player on Windows, mpv, is now the build of 10 December 2026.
+
+### Security
+
+- Opening magnet links is stricter about what other people send, and uses a limited amount of
+  memory.
+- `zbus`, which connects Flowbit to the desktop on Linux, is updated because of a known
+  vulnerability (RUSTSEC-2026-0724).
+
 ## [0.3.1] - 2026-12-26
 
 ### Changed
@@ -199,6 +212,7 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.3.2]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.2
 [0.3.1]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.1
 [0.3.0]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.0
 [0.2.3]: https://github.com/GENERAL868/flowbit/releases/tag/v0.2.3

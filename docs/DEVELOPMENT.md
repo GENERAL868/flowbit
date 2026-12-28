@@ -57,7 +57,7 @@ You need Windows 10 or 11 with:
 
 - [Rust](https://rustup.rs) (stable, `x86_64-pc-windows-msvc`) and the MSVC build tools
 - [Node.js](https://nodejs.org) 20 or later
-- `mpv.exe`: it's over GitHub's 100 MB file limit, so it isn't in the repository. Download a Windows x86_64 build from [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (Flowbit ships release 20261018) and put `mpv.exe` in `src-tauri/resources/mpv/`.
+- `mpv.exe`: it's over GitHub's 100 MB file limit, so it isn't in the repository. Download a Windows x86_64 build from [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake/releases) (Flowbit ships release 20261210) and put `mpv.exe` in `src-tauri/resources/mpv/`.
 
 ```powershell
 npm install
