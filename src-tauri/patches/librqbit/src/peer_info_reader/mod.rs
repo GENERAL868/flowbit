@@ -1,5 +1,8 @@
+// Modified for Flowbit: see the "Flowbit patch" comment (and PATCHES.md)
+
 use std::{net::SocketAddr, sync::Arc};
 
+use anyhow::Context;
 use bencode::from_bytes;
 use buffers::{ByteBuf, ByteBufOwned};
 use bytes::Bytes;
@@ -19,7 +22,7 @@ use peer_binary_protocol::{
     },
 };
 use sha1w::{ISha1, Sha1};
-use tokio::sync::mpsc::UnboundedSender;
+use tokio::sync::{Semaphore, SemaphorePermit, mpsc::UnboundedSender};
 use tracing::trace;
 
 use crate::{
@@ -74,12 +77,18 @@ pub(crate) async fn read_metainfo_from_peer(
     }
 }
 
+// Flowbit patch: many peers are asked for the description at once, and each says how big it is.
+// Few torrents have one over 1 MB, so only some peers at a time get to send one.
+const BIG_METADATA: u32 = 1024 * 1024;
+static BIG_METADATA_PLACES: Semaphore = Semaphore::const_new(8);
+
 #[derive(Default)]
 struct HandlerLocked {
     metadata_size: u32,
     total_pieces: usize,
     buffer: Vec<u8>,
     received_pieces: Vec<bool>,
+    _place: Option<SemaphorePermit<'static>>,
 }
 
 impl HandlerLocked {
@@ -87,6 +96,10 @@ impl HandlerLocked {
         if metadata_size > 32 * 1024 * 1024 {
             anyhow::bail!("metadata size {} is too big", metadata_size);
         }
+        let place = (metadata_size > BIG_METADATA)
+            .then(|| BIG_METADATA_PLACES.try_acquire())
+            .transpose()
+            .context("enough peers are sending big metadata already")?;
         let buffer = vec![0u8; metadata_size as usize];
         let total_pieces: usize = (metadata_size as u64)
             .div_ceil(CHUNK_SIZE as u64)
@@ -97,6 +110,7 @@ impl HandlerLocked {
             received_pieces,
             buffer,
             total_pieces,
+            _place: place,
         })
     }
     fn piece_size(&self, index: u32) -> usize {
@@ -188,7 +202,8 @@ impl PeerConnectionHandler for Handler {
                 .locked
                 .write()
                 .as_mut()
-                .unwrap()
+                // Flowbit patch: a peer can send this at any time
+                .context("metadata that wasn't asked for")?
                 .record_piece(&utdata, &self.info_hash)?;
             if piece_ready {
                 let buf = Bytes::from(self.locked.write().take().unwrap().buffer);
@@ -226,6 +241,12 @@ impl PeerConnectionHandler for Handler {
         &self,
         extended_handshake: &ExtendedHandshake<ByteBuf>,
     ) -> anyhow::Result<()> {
+        // Flowbit patch: peers may send it again when something changes, which doesn't start
+        // the metadata over
+        if self.locked.read().is_some() {
+            return Ok(());
+        }
+
         let metadata_size = match extended_handshake.metadata_size {
             Some(metadata_size) => metadata_size,
             None => anyhow::bail!("peer does not have metadata_size"),

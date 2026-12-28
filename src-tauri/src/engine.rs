@@ -649,7 +649,7 @@ mod tests {
 
     use tokio::{
         io::{AsyncReadExt, AsyncWriteExt},
-        net::TcpStream,
+        net::{TcpListener, TcpStream},
     };
 
     use super::*;
@@ -724,16 +724,24 @@ mod tests {
     const PLACES: usize = 8;
     const PATIENCE: Duration = Duration::from_secs(20);
 
+    static PANICKED: AtomicBool = AtomicBool::new(false);
+
+    /// Sets PANICKED when anything panics from now on, in any thread
+    fn watch_for_panics() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            let print = std::panic::take_hook();
+            std::panic::set_hook(Box::new(move |info| {
+                PANICKED.store(true, Ordering::SeqCst);
+                print(info);
+            }));
+        });
+    }
+
     // Before 0.3.0 this closed the app: a panic anywhere does, outside the tests
     #[tokio::test(flavor = "multi_thread")]
     async fn asking_for_a_missing_part_of_the_description_is_refused() {
-        static PANICKED: AtomicBool = AtomicBool::new(false);
-        let print = std::panic::take_hook();
-        std::panic::set_hook(Box::new(move |info| {
-            PANICKED.store(true, Ordering::SeqCst);
-            print(info);
-        }));
-
+        watch_for_panics();
         let dir = TestDir::new("description");
         let (_engine, addr, info_hash) = sharing(&dir).await;
         let attack = async {
@@ -748,6 +756,77 @@ mod tests {
         };
         tokio::time::timeout(PATIENCE, attack).await.unwrap();
         assert!(!PANICKED.load(Ordering::SeqCst));
+    }
+
+    /// Opens a magnet link that only these peers know about
+    fn open_magnet(engine: &Arc<Engine>, peers: Vec<SocketAddr>) {
+        let engine = engine.clone();
+        tokio::spawn(async move {
+            let magnet = format!("magnet:?xt=urn:btih:{}", "b".repeat(40));
+            let opts = AddTorrentOptions {
+                initial_peers: Some(peers),
+                ..Default::default()
+            };
+            engine.add_with(AddTorrent::from_url(magnet), opts).await
+        });
+    }
+
+    /// Waits for Flowbit to connect, and answers it
+    async fn accept(listener: &TcpListener) -> Peer {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut hello = [0; 68];
+        socket.read_exact(&mut hello).await.unwrap();
+        hello[48..].copy_from_slice(b"-XX0000-an-attacker!");
+        socket.write_all(&hello).await.unwrap();
+        Peer(socket)
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_description_has_to_be_asked_for() {
+        watch_for_panics();
+        let dir = TestDir::new("unasked");
+        let engine = Arc::new(Engine::offline(&dir.0).await);
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        open_magnet(&engine, vec![listener.local_addr().unwrap()]);
+        let answer = async {
+            let mut peer = accept(&listener).await;
+            peer.send(3, "d8:msg_typei1e5:piecei0e10:total_sizei4eedata")
+                .await;
+            while peer.receive().await.is_some() {}
+        };
+        tokio::time::timeout(PATIENCE, answer).await.unwrap();
+        assert!(!PANICKED.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn only_some_peers_send_a_big_description_at_once() {
+        let dir = TestDir::new("big");
+        let engine = Arc::new(Engine::offline(&dir.0).await);
+        let mut listeners = Vec::new();
+        for _ in 0..10 {
+            listeners.push(TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap());
+        }
+        let addrs = listeners.iter().map(|l| l.local_addr().unwrap()).collect();
+        open_magnet(&engine, addrs);
+        let answers = async {
+            let (mut peers, mut asked) = (Vec::new(), 0);
+            for listener in &listeners {
+                let mut peer = accept(listener).await;
+                peer.send(0, "d1:md11:ut_metadatai2ee13:metadata_sizei33554432ee")
+                    .await;
+                // Flowbit asks for it, or hangs up
+                while let Some(message) = peer.receive().await {
+                    if message.starts_with(&[20, 2]) {
+                        asked += 1;
+                        break;
+                    }
+                }
+                peers.push(peer);
+            }
+            asked
+        };
+        let asked = tokio::time::timeout(PATIENCE, answers).await.unwrap();
+        assert_eq!(asked, 8);
     }
 
     // Before 0.3.0 this closed the app too
