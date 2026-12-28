@@ -70,9 +70,9 @@ jobs:
       # The build mpv.io links to for Windows. A new version needs new hashes here.
       - name: Get mpv and check it
         env:
-          URL: https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261018/mpv-x86_64-20261018-git-01e2533f31.7z
-          ARCHIVE_SHA256: d7157567a2fd88e46f739d2e8b8e6c02d2ad812db04547b45c59a2800821991f
-          EXE_SHA256: 12dcf88de52811f7393dd35c8fce4f2d2ec915b78eb1018ce27cc5a77c89e95a
+          URL: https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261210/mpv-x86_64-20261210-git-afd386480c.7z
+          ARCHIVE_SHA256: f91b579ecbbf620c7dcd4de100e5a79589fb5ea224e9d2e95c78c792d5eea63a
+          EXE_SHA256: 96339a3869bdbaeb4dde87bd38bada73dfdd7ac36a9b8b3139a27d947e5dc1f0
         run: |
           curl -fsSL --retry 3 --proto '=https' --proto-redir '=https' -o mpv.7z "$URL"
           echo "$ARCHIVE_SHA256  mpv.7z" | sha256sum -c -
