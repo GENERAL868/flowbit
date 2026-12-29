@@ -81,6 +81,13 @@ pub fn t(lang: &str, key: &str) -> &'static str {
                 "A download stopped with an error"
             }
         }
+        "notify.noSpace" => {
+            if ar {
+                "لا تكفي المساحة لهذا التورنت"
+            } else {
+                "Not enough space for this torrent"
+            }
+        }
         "notify.nobody" => {
             if ar {
                 "لا أحد يشارك هذا التورنت حاليًا"

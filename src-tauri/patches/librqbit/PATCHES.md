@@ -8,12 +8,12 @@ Changes from the published crate, each marked "Flowbit patch" in the code:
 
 | File | Change |
 |---|---|
-| `src/safe_path.rs` | New. Turns names from torrent metadata into safe relative paths on Windows: no drive prefixes (`C:evil.exe`), alternate data streams, reserved names (`CON`, `NUL`…), forbidden characters, or trailing dots and spaces. |
+| `src/safe_path.rs` | New. Turns names from torrent metadata into safe relative paths on Windows: no drive prefixes (`C:evil.exe`), alternate data streams, reserved names (`CON`, `NUL`…), forbidden characters, or trailing dots and spaces. `folder_for()` picks another folder for a new torrent when files of something else have its names. |
 | `src/safe_url.rs` | New. Recognizes URLs that name this computer in any spelling (`127.1`, `0x7f000001`…), and an HTTP client that refuses to reach it through a redirect or a domain name. |
 | `src/safe_info.rs` | New. Refuses torrents whose sizes make no sense (a piece length of 0, sizes that overflow, the wrong number of pieces) before librqbit calculates with them. |
 | `src/lib.rs` | Exports `safe_path`, `safe_url` and `safe_info`. |
 | `src/torrent_state/mod.rs` | File paths come from `safe_path::safe_relative_path`. |
-| `src/session.rs` | Torrent subfolder names go through `safe_path` too. Trackers on this computer are dropped, from magnet links and .torrent files, and HTTP trackers use the client from `safe_url`. Torrents, from files and from peers, go through `safe_info`. |
+| `src/session.rs` | Torrent subfolder names go through `safe_path` too, and a new torrent isn't saved over files that aren't its own. Trackers on this computer are dropped, from magnet links and .torrent files, and HTTP trackers use the client from `safe_url`. Torrents, from files and from peers, go through `safe_info`. |
 | `src/peer_info_reader/mod.rs` | While a magnet link is being opened: metadata is only taken from a peer after its extended handshake, a repeated handshake doesn't start it over, and at most 8 peers at a time may send metadata over 1 MB. |
 | `src/create_torrent_file.rs` | New torrents have the right number of pieces when the files end exactly where a piece does, and when the last file is empty. |
 | `src/storage/filesystem/opened_file.rs` | `reopen_read_only()` and `lock_for_write()` (below). |

@@ -1309,10 +1309,25 @@ impl Session {
         )?;
 
         let output_folder = match (opts.output_folder, opts.sub_folder) {
-            (None, None) => self.output_folder.join(
-                self.get_default_subfolder_for_torrent(&metadata.info, name.as_deref())?
-                    .unwrap_or_default(),
-            ),
+            (None, None) => {
+                let subfolder = self
+                    .get_default_subfolder_for_torrent(&metadata.info, name.as_deref())?
+                    .unwrap_or_default();
+                // Flowbit patch: not over files that aren't the torrent's (safe_path.rs)
+                if opts.overwrite {
+                    let files = metadata
+                        .file_infos
+                        .iter()
+                        .filter(|f| !f.attrs.padding)
+                        .map(|f| (&*f.relative_filename, f.len))
+                        .collect_vec();
+                    self.spawner.block_in_place(|| {
+                        crate::safe_path::folder_for(&self.output_folder, &subfolder, &files)
+                    })?
+                } else {
+                    self.output_folder.join(subfolder)
+                }
+            }
             (Some(o), None) => PathBuf::from(o),
             (Some(_), Some(_)) => {
                 bail!("you can't provide both output_folder and sub_folder")

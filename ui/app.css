@@ -115,6 +115,10 @@ body {
   box-shadow: 0 0 0 3px var(--accent-tint);
 }
 
+.torrent-meta .no-space {
+  color: var(--amber-text);
+}
+
 .torrent-meta .link {
   padding: 0;
   border: 0;
