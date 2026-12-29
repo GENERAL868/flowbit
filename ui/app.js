@@ -114,6 +114,11 @@ function bytes (n) {
   return (exp === 0 ? value : value.toFixed(value < 10 ? 1 : 0)) + ' ' + units[exp]
 }
 
+// Translated text with a size in it
+function withSize (key, n) {
+  return tt(key, { size: '\u0001' }).replace('\u0001', num(bytes(n)))
+}
+
 function eta (seconds) {
   if (seconds == null) return ''
   const h = Math.floor(seconds / 3600)
@@ -269,7 +274,7 @@ function renderSidebar () {
   const snap = state.snapshot
   if (snap && snap.diskTotal) {
     const used = Math.round(100 * (1 - snap.diskFree / snap.diskTotal))
-    disk = `<div class="disk"><div class="row"><span>${tt('disk.title')}</span><span class="mono">${tt('disk.free', { size: '\u0001' }).replace('\u0001', num(bytes(snap.diskFree)))}</span></div>
+    disk = `<div class="disk"><div class="row"><span>${tt('disk.title')}</span><span class="mono">${withSize('disk.free', snap.diskFree)}</span></div>
       <div class="progress thin" role="progressbar" aria-label="${tt('disk.title')}" aria-valuenow="${used}" aria-valuemin="0" aria-valuemax="100"><div class="fill" style="width:${used}%"></div></div></div>`
   }
 
@@ -390,6 +395,7 @@ function renderTorrent (t) {
     else if (t.totalBytes) meta.push(num(bytes(t.totalBytes)))
     if (t.fileCount) meta.push(t.fileCount === 1 ? tt('meta.file') : tt('meta.files', { count: t.fileCount }))
     if (active && !t.finished && t.etaSecs != null) meta.push(esc(eta(t.etaSecs)))
+    if (t.missingBytes) meta.push(`<span class="no-space">${withSize('meta.noSpace', t.missingBytes)}</span>`)
   }
 
   const stats = active && !t.error
@@ -438,7 +444,7 @@ function renderTorrent (t) {
       <div class="torrent-info">
         <div class="torrent-name"><span class="name ellipsis" title="${esc(name)}">${esc(name)}</span><span class="chip ${st.cls}">${tt(st.key)}</span></div>
         ${t.error ? '' : `<div class="torrent-progress"><div class="progress ${st.cls}" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div class="fill" style="width:${percent}%"></div></div><span class="percent mono">${percent}%</span></div>`}
-        ${meta.length ? `<span class="torrent-meta ${t.error ? 'error' : 'mono'}">${meta.join(' · ')}${t.error ? ` <button type="button" class="link" data-action="show-problem" data-id="${t.id}" data-stop>${tt('problem.more')}</button>` : ''}</span>` : ''}
+        ${meta.length ? `<span class="torrent-meta ${t.error ? 'error' : 'mono'}">${meta.join(' · ')}${t.error || t.missingBytes ? ` <button type="button" class="link" data-action="show-problem" data-id="${t.id}" data-stop>${tt('problem.more')}</button>` : ''}</span>` : ''}
       </div>
       ${stats}
       <div class="torrent-actions" data-stop>
@@ -1243,9 +1249,12 @@ function showNextProblem () {
 function renderProblem (m) {
   const button = (action, label, kind = '') => `<button type="button" class="btn ${kind}" data-action="${action}">${tt(label)}</button>`
   const waiting = m.code === 'no-peers' || m.code === 'web-only'
+  const noSpace = m.code === 'no-space'
   let actions
   if (waiting) {
     actions = button(m.pending != null ? 'problem-cancel-add' : 'problem-remove', 'problem.stop') + button('close-modal', 'problem.keepWaiting', 'primary')
+  } else if (noSpace) {
+    actions = button('problem-retry', 'problem.startAnyway') + button('problem-files', 'problem.chooseFiles') + button('close-modal', 'common.close', 'primary')
   } else if (m.torrent != null) {
     actions = button('close-modal', 'common.close') + button('problem-folder', 'problem.openFolder') + button('problem-retry', 'problem.retry', 'primary')
   } else if (EDIT_LINK.includes(m.code) && m.source && !m.files) {
@@ -1258,8 +1267,8 @@ function renderProblem (m) {
   const about = m.name || m.source
   return `<div class="problem-head"><span class="problem-icon${waiting ? ' waiting' : ''}">${icon('alert', 22)}</span><h1 id="problem-title">${problemText(m.code, 'title')}</h1></div>
     ${about ? `<p class="problem-about ellipsis${m.name ? '' : ' mono'}" dir="${m.name ? 'auto' : 'ltr'}" title="${esc(about)}">${esc(about)}</p>` : ''}
-    <p id="problem-text">${problemText(m.code, 'text')}</p>
-    ${m.detail && !waiting ? `<details><summary>${tt('problem.details')}</summary>
+    <p id="problem-text">${noSpace ? withSize('problem.no-space.text', Number(m.detail)) : problemText(m.code, 'text')}</p>
+    ${m.detail && !waiting && !noSpace ? `<details><summary>${tt('problem.details')}</summary>
       <pre class="mono" dir="ltr">${esc(m.detail)}</pre>
       <button type="button" class="btn small" data-action="problem-copy">${tt('problem.copy')}</button></details>` : ''}
     <div class="modal-actions">${actions}</div>`
@@ -1497,9 +1506,18 @@ function handleAction (el, event) {
       break
     case 'show-problem': {
       const x = state.snapshot.torrents.find((y) => y.id === id)
-      if (x && x.error) openModal(Object.assign({ id: 'problem', name: x.name, torrent: x.id }, x.error))
+      const problem = x && (x.error || (x.missingBytes && { code: 'no-space', detail: String(x.missingBytes) }))
+      if (problem) openModal(Object.assign({ id: 'problem', name: x.name, torrent: x.id }, problem))
       break
     }
+    case 'problem-files':
+      state.expanded = state.modal.torrent
+      state.filter = 'all'
+      state.search = ''
+      state.view = 'home'
+      closeModal()
+      refresh()
+      break
     case 'problem-retry': {
       const m = state.modal
       closeModal()

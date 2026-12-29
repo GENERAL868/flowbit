@@ -2,6 +2,19 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.3] - 2026-12-29
+
+### Added
+
+- **Enough space first.** A new torrent that doesn't fit on the drive, along with the downloads in
+  progress, stays paused instead of filling it. Flowbit says how much space is missing, and you can
+  choose fewer files or start it anyway.
+
+### Security
+
+- A torrent is no longer saved over files of yours that have the same names and other sizes. It gets
+  a new folder, with a number after its name.
+
 ## [0.3.2] - 2026-12-28
 
 ### Changed
@@ -212,6 +225,7 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.3.3]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.3
 [0.3.2]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.2
 [0.3.1]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.1
 [0.3.0]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.0

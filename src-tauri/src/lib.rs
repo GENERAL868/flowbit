@@ -20,6 +20,7 @@ mod player;
 mod posters;
 mod prefs;
 mod problems;
+mod space;
 mod stream_server;
 mod subtitles;
 mod translate;
@@ -164,7 +165,7 @@ async fn snapshot(state: State<'_, AppState>, updates: State<'_, Updates>) -> Cm
     }
     let down_speed = torrents.iter().map(|t| t.down_speed).sum();
     let up_speed = torrents.iter().map(|t| t.up_speed).sum();
-    let disk = disk_space(Path::new(&state.prefs().download_dir));
+    let disk = space::free_and_total(Path::new(&state.prefs().download_dir));
     Ok(Snapshot {
         torrents,
         pending: engine.pending.list(),
@@ -371,7 +372,11 @@ async fn resume_all(state: State<'_, AppState>) -> CmdResult<()> {
 async fn resume_unfinished(state: &AppState, engine: &Engine) {
     let prefs = state.prefs();
     for t in engine.list() {
-        if !stops_when_done(state, &prefs, &t) {
+        if stops_when_done(state, &prefs, &t) {
+            continue;
+        }
+        // One that doesn't fit only starts when it's started itself
+        if t.state != "paused" || engine.fits(t.id).await {
             engine.resume(t.id).await.ok();
         }
     }
@@ -751,6 +756,9 @@ pub fn run() {
                 update_cmds::after_start(&handle, started);
                 tauri::async_runtime::spawn(update_cmds::watch(handle.clone()));
                 tauri::async_runtime::spawn(media_cmds::poster_worker(handle.clone()));
+                if let Ok(engine) = state.engine().await {
+                    tauri::async_runtime::spawn(engine.space.clone().keep_measuring());
+                }
                 watch_torrents(handle.clone()).await;
             });
 
@@ -985,7 +993,8 @@ fn report(app: &AppHandle, problem: Problem, title: &str) {
 /// How long nobody may answer before we say so
 const QUIET_LIMIT: Duration = Duration::from_secs(3 * 60);
 
-/// Finds downloads that stopped with an error, and new torrents nobody shares
+/// Finds downloads that stopped with an error, and new torrents that don't fit or that
+/// nobody shares
 #[derive(Default)]
 struct TroubleWatch {
     /// Torrents added in this run that haven't met anyone yet, and since when
@@ -1014,6 +1023,20 @@ impl TroubleWatch {
                     "notify.stopped",
                 ),
                 None => state.problems.solved(&key),
+            }
+            let key = format!("space:{}", t.info_hash);
+            match t.missing_bytes {
+                Some(missing) if engine.space.is_held(t.id) => {
+                    let problem = Problem {
+                        key,
+                        error: no_space(missing),
+                        name: t.name.clone(),
+                        torrent: Some(t.id),
+                        pending: None,
+                    };
+                    report(app, problem, "notify.noSpace");
+                }
+                _ => state.problems.solved(&key),
             }
             let key = format!("quiet:{}", t.info_hash);
             if self.is_quiet(t, Instant::now()) {
@@ -1071,6 +1094,15 @@ impl TroubleWatch {
         }
         let since = *self.quiet.entry(t.info_hash.clone()).or_insert(now);
         now.duration_since(since) >= QUIET_LIMIT
+    }
+}
+
+/// The window says how much is missing, from the detail
+fn no_space(missing: u64) -> UserError {
+    UserError {
+        code: "no-space",
+        detail: missing.to_string(),
+        source: None,
     }
 }
 
@@ -1286,46 +1318,6 @@ fn is_default_app() -> bool {
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     false
-}
-
-#[cfg(windows)]
-fn disk_space(path: &Path) -> Option<(u64, u64)> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn GetDiskFreeSpaceExW(
-            dir: *const u16,
-            free_to_caller: *mut u64,
-            total: *mut u64,
-            total_free: *mut u64,
-        ) -> i32;
-    }
-    // The folder might not exist yet: ask about the closest existing parent
-    let existing = path.ancestors().find(|p| p.exists())?;
-    let wide: Vec<u16> = existing.as_os_str().encode_wide().chain(Some(0)).collect();
-    let (mut free, mut total, mut total_free) = (0u64, 0u64, 0u64);
-    let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut total, &mut total_free) };
-    (ok != 0).then_some((free, total))
-}
-
-// statvfs field types differ between platforms (u32 or u64)
-#[cfg(unix)]
-#[allow(clippy::unnecessary_cast)]
-fn disk_space(path: &Path) -> Option<(u64, u64)> {
-    use std::os::unix::ffi::OsStrExt;
-    let existing = path.ancestors().find(|p| p.exists())?;
-    let c_path = std::ffi::CString::new(existing.as_os_str().as_bytes()).ok()?;
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    if unsafe { libc::statvfs(c_path.as_ptr(), &mut st) } != 0 {
-        return None;
-    }
-    let block = st.f_frsize as u64;
-    Some((st.f_bavail as u64 * block, st.f_blocks as u64 * block))
-}
-
-#[cfg(not(any(windows, unix)))]
-fn disk_space(_path: &Path) -> Option<(u64, u64)> {
-    None
 }
 
 fn format_bytes(n: u64) -> String {

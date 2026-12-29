@@ -21,6 +21,7 @@ use crate::{
     links::{self, Link, LinkError},
     pending::Pending,
     prefs::Prefs,
+    space::Space,
     stream_server::StreamServer,
 };
 
@@ -45,6 +46,8 @@ pub struct Engine {
     stream_listener: Mutex<Option<tokio::net::TcpListener>>,
     /// Links being opened
     pub pending: Pending,
+    /// Which torrents don't fit on their drive
+    pub space: Arc<Space>,
     /// Info hashes of torrents that only have sources librqbit can't use
     web_only: Mutex<HashSet<String>>,
 }
@@ -108,6 +111,7 @@ impl Engine {
             .context("couldn't start the streaming server")?;
 
         Ok(Self {
+            space: Space::new(session.clone()),
             session,
             stream: Arc::new(stream),
             stream_listener: Mutex::new(Some(listener)),
@@ -236,10 +240,13 @@ impl Engine {
     ) -> anyhow::Result<Added> {
         let response = self.session().add_torrent(add, Some(opts)).await?;
         match response {
-            AddTorrentResponse::Added(id, _) => Ok(Added {
-                id,
-                existing: false,
-            }),
+            AddTorrentResponse::Added(id, handle) => {
+                self.space.check_new(handle);
+                Ok(Added {
+                    id,
+                    existing: false,
+                })
+            }
             AddTorrentResponse::AlreadyManaged(id, _) => Ok(Added { id, existing: true }),
             AddTorrentResponse::ListOnly(_) => anyhow::bail!("torrent wasn't added"),
         }
@@ -271,8 +278,10 @@ impl Engine {
         Ok(())
     }
 
+    /// Starts a torrent, also one that doesn't fit: whoever asks has seen that it doesn't
     pub async fn resume(&self, id: usize) -> anyhow::Result<()> {
         let handle = self.handle(id)?;
+        self.space.forget(id);
         // A torrent that stopped with an error starts over, checking its files first
         let failed = matches!(handle.stats().state, TorrentStatsState::Error);
         if handle.is_paused() || failed {
@@ -281,7 +290,16 @@ impl Engine {
         Ok(())
     }
 
+    /// Whether there's enough space to finish a torrent
+    pub async fn fits(&self, id: usize) -> bool {
+        match self.handle(id) {
+            Ok(handle) => self.space.fits(handle).await,
+            Err(_) => true,
+        }
+    }
+
     pub async fn delete(&self, id: usize, delete_files: bool) -> anyhow::Result<()> {
+        self.space.forget(id);
         self.session()
             .delete(TorrentIdOrHash::Id(id), delete_files)
             .await
@@ -324,11 +342,17 @@ impl Engine {
     }
 
     pub fn list(&self) -> Vec<TorrentView> {
-        self.session().with_torrents(|torrents| {
+        let mut torrents: Vec<TorrentView> = self.session().with_torrents(|torrents| {
             torrents
                 .map(|(id, handle)| TorrentView::new(id, handle))
                 .collect()
-        })
+        });
+        for t in &mut torrents {
+            if t.state == "paused" && !t.finished {
+                t.missing_bytes = self.space.missing(t.id);
+            }
+        }
+        torrents
     }
 
     pub fn files(&self, id: usize) -> anyhow::Result<Vec<FileView>> {
@@ -475,6 +499,8 @@ pub struct TorrentView {
     pub peers: u32,
     pub file_count: usize,
     pub has_metadata: bool,
+    /// How much space is missing to finish a stopped torrent, see space.rs
+    pub missing_bytes: Option<u64>,
     /// Filled in by the app (posters live in its data folder)
     pub has_poster: bool,
 }
@@ -549,6 +575,7 @@ impl TorrentView {
                 })
                 .unwrap_or(0),
             has_metadata: metadata.is_some(),
+            missing_bytes: None,
             has_poster: false,
         }
     }
@@ -612,6 +639,7 @@ impl Engine {
         .unwrap();
         let (stream, _) = StreamServer::bind(0, "unused".into()).await.unwrap();
         Self {
+            space: Space::new(session.clone()),
             session,
             stream: Arc::new(stream),
             stream_listener: Mutex::new(None),
@@ -1034,6 +1062,132 @@ mod tests {
         engine.pending.cancel(listed[0].id);
         assert_eq!(code(task.await.unwrap()), "cancelled");
         assert!(engine.pending.list().is_empty());
+    }
+
+    const GIB: u64 = 1 << 30;
+
+    /// A .torrent file with files of these sizes, and pieces of 1 GiB that nothing matches
+    fn torrent_of(name: &str, files: &[(&str, u64)]) -> Vec<u8> {
+        let list: String = files
+            .iter()
+            .map(|(file, size)| format!("d6:lengthi{size}e4:pathl{}:{file}ee", file.len()))
+            .collect();
+        let total: u64 = files.iter().map(|(_, size)| size).sum();
+        let hashes = total.div_ceil(GIB) as usize * 20;
+        let mut out = format!(
+            "d4:infod5:filesl{list}e4:name{}:{name}12:piece lengthi{GIB}e6:pieces{hashes}:",
+            name.len()
+        )
+        .into_bytes();
+        out.resize(out.len() + hashes, 7);
+        out.extend_from_slice(b"ee");
+        out
+    }
+
+    /// Waits until the torrent's files are checked, and what follows is done
+    async fn settled(engine: &Engine, id: usize) -> TorrentView {
+        let handle = engine.handle(id).unwrap();
+        let ready = tokio::time::timeout(PATIENCE, handle.wait_until_initialized());
+        ready.await.unwrap().unwrap();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        engine.list().into_iter().find(|t| t.id == id).unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_torrent_that_doesnt_fit_waits() {
+        let dir = TestDir::new("space");
+        let engine = Engine::offline(&dir.0).await;
+        let (free, _) = crate::space::free_and_total(&dir.0).unwrap();
+        let huge = free.next_multiple_of(GIB) + 100 * GIB;
+        let bytes = torrent_of("huge", &[("small", 10), ("large", huge)]);
+        let id = engine.add_bytes(bytes).await.unwrap().id;
+        let t = settled(&engine, id).await;
+        assert_eq!(t.state, "paused");
+        let missing = t.missing_bytes.unwrap();
+        assert!((99 * GIB..=102 * GIB).contains(&missing), "{missing}");
+        assert!(engine.space.is_held(id));
+        assert!(!engine.fits(id).await);
+
+        // Started anyway: it isn't stopped again
+        engine.resume(id).await.unwrap();
+        let t = settled(&engine, id).await;
+        assert_eq!((t.state, t.missing_bytes), ("live", None));
+        assert!(!engine.space.is_held(id));
+
+        // The next one has to fit next to it
+        let bytes = torrent_of("other", &[("a", 10), ("b", 10)]);
+        let other = engine.add_bytes(bytes).await.unwrap().id;
+        let t = settled(&engine, other).await;
+        assert_eq!(t.state, "paused");
+        assert!(t.missing_bytes.is_some());
+
+        // Without the large file there's enough for both
+        engine.pause(id).await.unwrap();
+        engine.set_files(id, vec![0]).await.unwrap();
+        engine.space.measure_stopped().await;
+        assert!(engine.list().iter().all(|t| t.missing_bytes.is_none()));
+        assert!(engine.fits(id).await && engine.fits(other).await);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_torrent_that_fits_starts() {
+        let dir = TestDir::new("fits");
+        let engine = Engine::offline(&dir.0).await;
+        let bytes = torrent_of("show", &[("a", 10), ("b", 10)]);
+        let id = engine.add_bytes(bytes).await.unwrap().id;
+        let t = settled(&engine, id).await;
+        assert_eq!((t.state, t.missing_bytes), ("live", None));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn files_that_were_there_are_not_written_over() {
+        let dir = TestDir::new("mine");
+        let engine = Engine::offline(&dir.0).await;
+        let single = |length: usize| {
+            let start = format!("d4:infod6:lengthi{length}e4:name10:report.pdf");
+            let mut bytes = format!("{start}12:piece lengthi16384e6:pieces20:").into_bytes();
+            bytes.extend_from_slice(&[7; 20]);
+            bytes.extend_from_slice(b"ee");
+            bytes
+        };
+        let mine = dir.0.join("report.pdf");
+        std::fs::write(&mine, "my own report").unwrap();
+        std::fs::create_dir(dir.0.join("photos")).unwrap();
+        let photo = dir.0.join("photos").join("a");
+        std::fs::write(&photo, "my own photo").unwrap();
+
+        let photos = torrent_of("photos", &[("a", 500), ("b", 10)]);
+        // Both shorter and longer than what's there
+        for (bytes, folder) in [
+            (single(5), "report (2)"),
+            (single(500), "report (3)"),
+            (photos, "photos (2)"),
+        ] {
+            let id = engine.add_bytes(bytes).await.unwrap().id;
+            let t = settled(&engine, id).await;
+            assert_eq!(Path::new(&t.output_folder), dir.0.join(folder));
+            engine.delete(id, true).await.unwrap();
+            // Taken, for the next one
+            std::fs::create_dir_all(dir.0.join(folder)).unwrap();
+            std::fs::write(dir.0.join(folder).join("report.pdf"), "also mine").unwrap();
+        }
+        assert_eq!(std::fs::read(&mine).unwrap(), b"my own report");
+        assert_eq!(std::fs::read(&photo).unwrap(), b"my own photo");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_torrent_added_again_goes_on_in_its_folder() {
+        let dir = TestDir::new("again");
+        let engine = Engine::offline(&dir.0).await;
+        let bytes = torrent_of("show", &[("a", 500), ("b", 10)]);
+        for _ in 0..2 {
+            let id = engine.add_bytes(bytes.clone()).await.unwrap().id;
+            let t = settled(&engine, id).await;
+            assert_eq!(Path::new(&t.output_folder), dir.0.join("show"));
+            engine.delete(id, false).await.unwrap();
+        }
+        let file = dir.0.join("show").join("a");
+        assert_eq!(std::fs::metadata(file).unwrap().len(), 500);
     }
 
     // The engine gave these one piece too many, or too few

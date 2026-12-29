@@ -8,6 +8,8 @@
 
 use std::path::{Component, Path, PathBuf};
 
+use anyhow::Context;
+
 const RESERVED: &[&str] = &[
     "CON", "PRN", "AUX", "NUL", "COM0", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
     "COM8", "COM9", "LPT0", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
@@ -54,6 +56,54 @@ pub fn ensure_relative(path: &Path) -> anyhow::Result<()> {
         anyhow::bail!("unsafe path in torrent: {path:?}");
     }
     Ok(())
+}
+
+/// The folder a new torrent is saved in: `subfolder` of the download folder (empty for a
+/// torrent of one file), or one with a number after its name if other files are there.
+///
+/// A torrent takes over the files it finds under its names, which is how it goes on with
+/// what was already downloaded. But they can also be the user's own files: they were cut
+/// to the torrent's size and written over, and deleted along with the torrent.
+pub fn folder_for(downloads: &Path, subfolder: &Path, files: &[(&Path, u64)]) -> anyhow::Result<PathBuf> {
+    let folder = downloads.join(subfolder);
+    if !has_other_files(&folder, files) {
+        return Ok(folder);
+    }
+    // A single file has no folder of its own yet
+    let name = if subfolder.as_os_str().is_empty() {
+        files.first().and_then(|(path, _)| path.file_stem()).unwrap_or_default()
+    } else {
+        subfolder.as_os_str()
+    };
+    let name = sanitize_component(&name.to_string_lossy());
+    (2..1000)
+        .map(|n| downloads.join(format!("{name} ({n})")))
+        .find(|folder| !has_other_files(folder, files))
+        .context("other files with the torrent's name are in the way")
+}
+
+/// Whether files that aren't this torrent's are in the places it would write to, going by
+/// their sizes. Its files get their full size when it starts, but those that weren't chosen
+/// can stay shorter.
+fn has_other_files(folder: &Path, files: &[(&Path, u64)]) -> bool {
+    if folder.metadata().is_ok_and(|m| !m.is_dir()) {
+        return true;
+    }
+    let (mut full, mut shorter) = (false, false);
+    for (path, len) in files {
+        let Ok(found) = folder.join(path).metadata() else {
+            continue;
+        };
+        if found.is_dir() || found.len() > *len {
+            return true;
+        }
+        if found.len() == *len {
+            full |= *len > 0;
+        } else {
+            shorter |= found.len() > 0;
+        }
+    }
+    shorter && !full
 }
 
 #[cfg(test)]
