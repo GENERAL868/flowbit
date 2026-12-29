@@ -165,7 +165,7 @@ const STRINGS = {
     'problem.disk-full.title': 'Not enough space on the drive',
     'problem.disk-full.text': 'Free up some space, then try again. What\'s already downloaded is kept. If there is enough space, the drive may use FAT32, which can\'t hold files over 4 GB.',
     'problem.no-space.title': 'Not enough space for this torrent',
-    'problem.no-space.text': 'The drive needs {size} more to fit it along with the downloads in progress, so it hasn\'t started. Free up some space or choose fewer files, then resume it.',
+    'problem.no-space.text': 'Along with the downloads in progress, it needs {size} more than what\'s free on the drive, so it hasn\'t started. Free up some space or choose fewer files, then resume it.',
     'problem.startAnyway': 'Start anyway',
     'problem.chooseFiles': 'Choose files',
     'problem.no-permission.title': 'Flowbit can\'t write to the download folder',
