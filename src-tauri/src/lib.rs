@@ -1,4 +1,5 @@
 mod changelog;
+mod chosen;
 #[cfg(windows)]
 mod drop;
 mod engine;
@@ -45,6 +46,7 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
 
+use chosen::Chosen;
 use engine::{Added, Engine, FileView, TorrentView};
 use errors::UserError;
 use pending::PendingView;
@@ -66,6 +68,7 @@ struct AppState {
     keys: keys::KeyStore,
     translate_cancel: AtomicBool,
     problems: Problems,
+    chosen: Chosen,
 }
 
 impl AppState {
@@ -230,7 +233,9 @@ async fn add_paths(state: State<'_, AppState>, paths: Vec<String>) -> AddResult<
         failed: Vec::new(),
     };
     for path in paths {
-        let added = if path.to_lowercase().ends_with(".torrent") {
+        let added = if let Err(e) = state.chosen.check(&path) {
+            Err(UserError::sharing(e))
+        } else if path.to_lowercase().ends_with(".torrent") {
             engine.add(&path, None).await.map_err(UserError::from)
         } else {
             let shared = engine.create(Path::new(&path)).await;
@@ -270,7 +275,8 @@ async fn choose_torrent_file(
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
         return Ok(None);
     };
-    let path = path.to_string_lossy();
+    // If it fails, the window can try it again
+    let path = state.chosen.add(&path);
     let added = state.engine().await?.add(&path, None).await;
     added.map(Some).map_err(|e| UserError::from(e).about(&path))
 }
@@ -303,7 +309,7 @@ async fn create_torrent(
     let (id, magnet) = engine
         .create(&path)
         .await
-        .map_err(|e| UserError::sharing(e).about(&path.to_string_lossy()))?;
+        .map_err(|e| UserError::sharing(e).about(&state.chosen.add(&path)))?;
     mark_shared(&state, &engine, id);
     Ok(Some(magnet))
 }
@@ -398,6 +404,21 @@ async fn set_files(state: State<'_, AppState>, id: usize, files: Vec<usize>) -> 
         .engine()
         .await?
         .set_files(id, files)
+        .await
+        .map_err(err)
+}
+
+/// Speed limits for one torrent, in KB/s. 0 is no limit.
+#[tauri::command]
+async fn set_torrent_limits(
+    state: State<'_, AppState>,
+    id: usize,
+    download: u32,
+    upload: u32,
+) -> CmdResult<()> {
+    let engine = state.engine().await?;
+    engine
+        .set_torrent_limits(id, download, upload)
         .await
         .map_err(err)
 }
@@ -631,7 +652,7 @@ async fn save_torrent_file(
 #[tauri::command]
 async fn set_prefs(app: AppHandle, state: State<'_, AppState>, prefs: Prefs) -> CmdResult<Prefs> {
     let old = state.prefs();
-    let prefs = prefs.within_bounds();
+    let prefs = prefs.from_window(&old);
     prefs.save(&state.data_dir).map_err(err)?;
     *state.prefs.lock().unwrap() = prefs.clone();
     if old.download_limit != prefs.download_limit || old.upload_limit != prefs.upload_limit {
@@ -734,6 +755,7 @@ pub fn run() {
                 engine: tokio::sync::OnceCell::new(),
                 translate_cancel: AtomicBool::new(false),
                 problems: Problems::default(),
+                chosen: Chosen::default(),
             });
 
             build_tray(app.handle())?;
@@ -796,6 +818,7 @@ pub fn run() {
             resume_all,
             remove,
             set_files,
+            set_torrent_limits,
             play,
             open_file,
             show_in_folder,

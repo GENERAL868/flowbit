@@ -20,7 +20,7 @@ use crate::{
     fetch::{self, Fetched},
     links::{self, Link, LinkError},
     pending::Pending,
-    prefs::Prefs,
+    prefs::{Prefs, MAX_LIMIT},
     space::Space,
     stream_server::StreamServer,
 };
@@ -137,10 +137,21 @@ impl Engine {
     }
 
     pub fn set_limits(&self, prefs: &Prefs) {
-        let limits = limits(prefs);
-        let session = self.session();
-        session.ratelimits.set_download_bps(limits.download_bps);
-        session.ratelimits.set_upload_bps(limits.upload_bps);
+        self.session().ratelimits.set_config(limits(prefs));
+    }
+
+    /// Limits for one torrent, in KB/s, on top of the ones for all of them. 0 is no limit.
+    /// The engine saves them with the torrent, and forgets them when it's removed.
+    pub async fn set_torrent_limits(
+        &self,
+        id: usize,
+        download: u32,
+        upload: u32,
+    ) -> anyhow::Result<()> {
+        let handle = self.handle(id)?;
+        let limits = limits_of(download, upload);
+        self.session().set_torrent_limits(&handle, limits).await;
+        Ok(())
     }
 
     /// Adds a magnet link, info hash, URL or .torrent file path. Links are listed in
@@ -405,9 +416,15 @@ impl Engine {
 }
 
 fn limits(prefs: &Prefs) -> LimitsConfig {
+    limits_of(prefs.download_limit, prefs.upload_limit)
+}
+
+/// From KB/s to what the engine takes
+fn limits_of(download: u32, upload: u32) -> LimitsConfig {
+    let bytes = |kb: u32| NonZeroU32::new(kb.min(MAX_LIMIT) * 1024);
     LimitsConfig {
-        download_bps: NonZeroU32::new(prefs.download_limit.saturating_mul(1024)),
-        upload_bps: NonZeroU32::new(prefs.upload_limit.saturating_mul(1024)),
+        download_bps: bytes(download),
+        upload_bps: bytes(upload),
     }
 }
 
@@ -495,6 +512,9 @@ pub struct TorrentView {
     pub uploaded_bytes: u64,
     pub down_speed: u64,
     pub up_speed: u64,
+    /// The torrent's own limits in KB/s, 0 without one
+    pub download_limit: u32,
+    pub upload_limit: u32,
     pub eta_secs: Option<u64>,
     pub peers: u32,
     pub file_count: usize,
@@ -526,6 +546,8 @@ impl TorrentView {
             ),
             None => (0, 0, None, 0),
         };
+        let limits = handle.shared().ratelimits.get_config();
+        let kb = |bytes: Option<NonZeroU32>| bytes.map_or(0, |b| b.get() / 1024);
         let metadata = handle.metadata.load();
         // librqbit counts only the chosen files: with none chosen it would say
         // finished with nothing to show, so count every file instead
@@ -563,6 +585,8 @@ impl TorrentView {
             uploaded_bytes: stats.uploaded_bytes,
             down_speed,
             up_speed,
+            download_limit: kb(limits.download_bps),
+            upload_limit: kb(limits.upload_bps),
             eta_secs,
             peers,
             file_count: metadata
@@ -1188,6 +1212,143 @@ mod tests {
         }
         let file = dir.0.join("show").join("a");
         assert_eq!(std::fs::metadata(file).unwrap().len(), 500);
+    }
+
+    /// Shares a file of this many KB from this computer. Returns its .torrent file too.
+    async fn seeder(dir: &TestDir, kb: usize) -> (Engine, SocketAddr, Vec<u8>) {
+        let listen = ListenerOptions {
+            listen_addr: (Ipv4Addr::LOCALHOST, 0).into(),
+            ..Default::default()
+        };
+        let engine = Engine::for_tests(&dir.0, Some(listen)).await;
+        let file = dir.0.join("shared.mkv");
+        let data: Vec<u8> = (0..kb * 1024).map(|i| (i / 1000) as u8).collect();
+        std::fs::write(&file, data).unwrap();
+        let id = engine.share_quietly(&file).await;
+        let addr = engine.session.listen_addr().unwrap();
+        let bytes = engine.torrent_bytes(id).unwrap();
+        (engine, addr, bytes)
+    }
+
+    /// Starts downloading from the seeder, with a limit in KB/s
+    async fn download_from(engine: &Engine, addr: SocketAddr, bytes: Vec<u8>, limit: u32) -> usize {
+        let opts = AddTorrentOptions {
+            initial_peers: Some(vec![addr]),
+            overwrite: true,
+            ratelimits: limits_of(limit, 0),
+            ..Default::default()
+        };
+        let add = AddTorrent::from_bytes(bytes);
+        engine.add_with(add, opts).await.unwrap().id
+    }
+
+    async fn finished(engine: &Engine, id: usize) {
+        while !engine.list().iter().any(|t| t.id == id && t.finished) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    // Before 0.3.4 a limit under 16 KB/s stopped the download
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_low_limit_slows_a_torrent_down() {
+        let (from, to) = (TestDir::new("seeder"), TestDir::new("limited"));
+        let (_seeder, addr, bytes) = seeder(&from, 48).await;
+        let engine = Engine::offline(&to.0).await;
+        let start = std::time::Instant::now();
+        let id = download_from(&engine, addr, bytes, 8).await;
+        let done = tokio::time::timeout(PATIENCE, finished(&engine, id)).await;
+        assert!(done.is_ok(), "it stopped");
+        // The first 16 KB come at once, the other 32 at 8 KB/s
+        let took = start.elapsed();
+        assert!(took >= Duration::from_millis(3500), "{took:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_low_upload_limit_slows_a_torrent_down() {
+        let (from, to) = (TestDir::new("slow-seeder"), TestDir::new("fast"));
+        let (seeder, addr, bytes) = seeder(&from, 48).await;
+        let shared = seeder.list()[0].id;
+        seeder.set_torrent_limits(shared, 0, 8).await.unwrap();
+        let engine = Engine::offline(&to.0).await;
+        let start = std::time::Instant::now();
+        let id = download_from(&engine, addr, bytes, 0).await;
+        let done = tokio::time::timeout(PATIENCE, finished(&engine, id)).await;
+        assert!(done.is_ok(), "it stopped");
+        let took = start.elapsed();
+        assert!(took >= Duration::from_millis(3500), "{took:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_limit_can_be_removed_while_downloading() {
+        let (from, to) = (TestDir::new("seeder2"), TestDir::new("unlimited"));
+        let (_seeder, addr, bytes) = seeder(&from, 1024).await;
+        let engine = Engine::offline(&to.0).await;
+        // 17 minutes at this speed
+        let id = download_from(&engine, addr, bytes, 1).await;
+        tokio::time::sleep(Duration::from_secs(3)).await;
+        let t = &engine.list()[0];
+        assert!(!t.finished && t.download_limit == 1, "{}", t.progress_bytes);
+        engine.set_torrent_limits(id, 0, 0).await.unwrap();
+        let done = tokio::time::timeout(PATIENCE, finished(&engine, id)).await;
+        assert!(done.is_ok(), "still slow");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn limits_stay_with_their_torrent() {
+        let dir = TestDir::new("limits");
+        let prefs = Prefs {
+            download_dir: dir.0.join("downloads").to_string_lossy().into_owned(),
+            ..Prefs::default()
+        };
+        let shown = |engine: &Engine| -> Vec<(u32, u32)> {
+            let mut torrents = engine.list();
+            torrents.sort_by_key(|t| t.id);
+            let limits = torrents.iter().map(|t| (t.download_limit, t.upload_limit));
+            limits.collect()
+        };
+        let open = || async {
+            Session::new_with_opts(
+                PathBuf::from(&prefs.download_dir),
+                SessionOptions {
+                    dht: None,
+                    disable_trackers: true,
+                    disable_local_service_discovery: true,
+                    persistence: Some(SessionPersistenceConfig::Json {
+                        folder: Some(dir.0.join("session")),
+                    }),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap()
+        };
+        let mut engine = Engine::offline(&dir.0).await;
+        engine.session = open().await;
+        for name in ["one", "two"] {
+            let bytes = torrent_of(name, &[("a", 10), ("b", 10)]);
+            let id = engine.add_bytes(bytes).await.unwrap().id;
+            settled(&engine, id).await;
+        }
+        assert_eq!(shown(&engine), [(0, 0), (0, 0)]);
+        let first = engine.list().iter().map(|t| t.id).min().unwrap();
+        engine.set_torrent_limits(first, 500, 20).await.unwrap();
+        assert_eq!(shown(&engine), [(500, 20), (0, 0)]);
+        engine.pause(first).await.unwrap();
+        engine.resume(first).await.unwrap();
+        assert_eq!(shown(&engine), [(500, 20), (0, 0)]);
+
+        // Flowbit starts again
+        engine.session.stop().await;
+        engine.session = open().await;
+        assert_eq!(shown(&engine), [(500, 20), (0, 0)]);
+
+        // Numbers from the window can be anything
+        engine
+            .set_torrent_limits(first, u32::MAX, 0)
+            .await
+            .unwrap();
+        assert_eq!(shown(&engine), [(MAX_LIMIT, 0), (0, 0)]);
+        assert!(engine.set_torrent_limits(99, 1, 1).await.is_err());
     }
 
     // The engine gave these one piece too many, or too few

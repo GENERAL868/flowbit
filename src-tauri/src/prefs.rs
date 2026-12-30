@@ -55,6 +55,9 @@ pub struct Prefs {
     pub sub_bilingual: bool,
 }
 
+/// The highest speed limit, in KB/s. In bytes it still fits in 32 bits.
+pub const MAX_LIMIT: u32 = 4_000_000;
+
 impl Default for Prefs {
     fn default() -> Self {
         Self {
@@ -113,7 +116,18 @@ impl Prefs {
     pub fn within_bounds(mut self) -> Self {
         self.connections = self.connections.clamp(10, 500);
         self.request_window = self.request_window.clamp(16, 512);
+        self.download_limit = self.download_limit.min(MAX_LIMIT);
+        self.upload_limit = self.upload_limit.min(MAX_LIMIT);
         self
+    }
+
+    /// Preferences as the window sends them. The download folder isn't taken from there: it
+    /// only changes in its own dialog, so nothing in the window can have files saved elsewhere.
+    pub fn from_window(self, now: &Self) -> Self {
+        Self {
+            download_dir: now.download_dir.clone(),
+            ..self.within_bounds()
+        }
     }
 
     /// Everything on the Preferences page as it is at first, except the language, the download
@@ -183,7 +197,26 @@ mod tests {
             load(r#"{"connections":300,"requestWindow":256}"#),
             (300, 256)
         );
+        load(r#"{"downloadLimit":4294967295}"#);
+        assert_eq!(Prefs::load(&dir).download_limit, MAX_LIMIT);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn the_window_cant_move_the_download_folder() {
+        let now = Prefs {
+            download_dir: "D:/Mine".into(),
+            ..Prefs::default()
+        };
+        let sent = Prefs {
+            download_dir: "C:/Windows".into(),
+            connections: 9999,
+            upload_limit: 50,
+            ..now.clone()
+        };
+        let prefs = sent.from_window(&now);
+        assert_eq!(prefs.download_dir, "D:/Mine");
+        assert_eq!((prefs.connections, prefs.upload_limit), (500, 50));
     }
 
     #[test]

@@ -1393,12 +1393,12 @@ impl Session {
                     peer_max_request_window: peer_opts.max_request_window,
                     allow_overwrite: opts.overwrite,
                     output_folder,
-                    ratelimits: opts.ratelimits,
                     initial_peers: opts.initial_peers.clone().unwrap_or_default(),
                     peer_limit: opts.peer_limit.or(self.peer_limit),
                     #[cfg(feature = "disable-upload")]
                     _disable_upload: self._disable_upload,
                 },
+                ratelimits: Limits::new(opts.ratelimits),
                 connector: self.connector.clone(),
                 session: Arc::downgrade(self),
                 magnet_name: name,
@@ -1653,6 +1653,13 @@ impl Session {
         handle.start(peer_rx, false)?;
         self.try_update_persistence_metadata(handle).await;
         Ok(())
+    }
+
+    // Flowbit patch
+    /// Changes one torrent's own limits, whether it's running or not. They're saved with it.
+    pub async fn set_torrent_limits(&self, handle: &ManagedTorrentHandle, limits: LimitsConfig) {
+        handle.shared().ratelimits.set_config(limits);
+        self.try_update_persistence_metadata(handle).await;
     }
 
     pub async fn update_only_files(

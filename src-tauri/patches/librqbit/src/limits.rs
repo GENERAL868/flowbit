@@ -5,6 +5,9 @@ use serde::Deserialize;
 use serde::Serialize;
 use std::num::NonZeroU32;
 use std::sync::Arc;
+use tokio::sync::Notify;
+
+use librqbit_core::constants::CHUNK_SIZE;
 
 #[derive(Default, Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LimitsConfig {
@@ -14,29 +17,48 @@ pub struct LimitsConfig {
 
 struct Limit {
     limiter: ArcSwapOption<RateLimiter>,
+    // Flowbit patch: wakes those waiting for the old limit
+    changed: Notify,
     current_bps: std::sync::atomic::AtomicU32,
 }
 
 impl Limit {
     fn new_inner(bps: Option<NonZeroU32>) -> Option<Arc<RateLimiter>> {
         let bps = bps?;
-        Some(Arc::new(RateLimiter::direct(Quota::per_second(bps))))
+        // Flowbit patch: at least one chunk at a time. With less than that a chunk never fits,
+        // and acquire() fails, which ends the connection it's for.
+        let burst = bps.max(NonZeroU32::new(CHUNK_SIZE)?);
+        Some(Arc::new(RateLimiter::direct(
+            Quota::per_second(bps).allow_burst(burst),
+        )))
     }
 
     fn new(bps: Option<NonZeroU32>) -> Self {
         use std::sync::atomic::AtomicU32;
         Self {
             limiter: ArcSwapOption::new(Self::new_inner(bps)),
+            changed: Notify::new(),
             current_bps: AtomicU32::new(bps.map(|v| v.get()).unwrap_or(0)),
         }
     }
 
     async fn acquire(&self, size: NonZeroU32) -> crate::Result<()> {
-        let lim = self.limiter.load().clone();
-        if let Some(rl) = lim.as_ref() {
-            rl.until_n_ready(size).await?;
+        // Flowbit patch: a new limit counts for those already waiting too. With a low one and
+        // many peers, the last of them would go on waiting for minutes.
+        loop {
+            // Before looking at the limiter, so a change in between isn't missed
+            let changed = self.changed.notified();
+            let Some(rl) = self.limiter.load_full() else {
+                return Ok(());
+            };
+            tokio::select! {
+                res = rl.until_n_ready(size) => {
+                    res?;
+                    return Ok(());
+                }
+                () = changed => {}
+            }
         }
-        Ok(())
     }
 
     fn set(&self, limit: Option<NonZeroU32>) {
@@ -45,6 +67,7 @@ impl Limit {
         self.limiter.swap(new);
         self.current_bps
             .store(limit.map(|v| v.get()).unwrap_or(0), Ordering::Relaxed);
+        self.changed.notify_waiters();
     }
 
     fn get(&self) -> Option<NonZeroU32> {
@@ -82,6 +105,12 @@ impl Limits {
         self.down.set(bps);
     }
 
+    // Flowbit patch
+    pub fn set_config(&self, config: LimitsConfig) {
+        self.set_upload_bps(config.upload_bps);
+        self.set_download_bps(config.download_bps);
+    }
+
     pub fn get_upload_bps(&self) -> Option<NonZeroU32> {
         self.up.get()
     }
@@ -94,6 +123,54 @@ impl Limits {
         LimitsConfig {
             upload_bps: self.get_upload_bps(),
             download_bps: self.get_download_bps(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    const CHUNK: NonZeroU32 = NonZeroU32::new(CHUNK_SIZE).unwrap();
+
+    fn down(bps: u32) -> LimitsConfig {
+        LimitsConfig {
+            download_bps: NonZeroU32::new(bps),
+            upload_bps: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_limit_below_one_chunk_a_second_slows_down() {
+        let limits = Limits::new(down(CHUNK_SIZE / 2));
+        let start = Instant::now();
+        for _ in 0..2 {
+            limits.prepare_for_download(CHUNK).await.unwrap();
+        }
+        let took = start.elapsed();
+        assert!(took >= Duration::from_millis(1900), "{took:?}");
+        assert!(took < Duration::from_secs(4), "{took:?}");
+    }
+
+    #[tokio::test]
+    async fn a_new_limit_counts_for_those_already_waiting() {
+        let limits = Arc::new(Limits::new(down(1)));
+        limits.prepare_for_download(CHUNK).await.unwrap();
+        // Hours, at one byte a second
+        let waiting: Vec<_> = (0..100)
+            .map(|_| {
+                let limits = limits.clone();
+                tokio::spawn(async move { limits.prepare_for_download(CHUNK).await })
+            })
+            .collect();
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(waiting.iter().all(|w| !w.is_finished()));
+        limits.set_config(LimitsConfig::default());
+        for w in waiting {
+            let done = tokio::time::timeout(Duration::from_secs(5), w).await;
+            done.unwrap().unwrap().unwrap();
         }
     }
 }

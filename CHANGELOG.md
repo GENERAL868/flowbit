@@ -2,6 +2,23 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.4] - 2026-12-30
+
+### Added
+
+- **A speed limit for one torrent.** Its menu has "Speed limit…", for downloading and uploading. The
+  other torrents keep their speed, and the limit stays until you remove it.
+
+### Fixed
+
+- A speed limit under 16 KB/s stopped downloads or uploads instead of slowing them down.
+- Raising or removing a speed limit takes effect right away, also with many people connected.
+
+### Security
+
+- The app checks more of what its window asks for: only files you dropped or picked can be shared or
+  translated, and the download folder only changes in its own dialog.
+
 ## [0.3.3] - 2026-12-29
 
 ### Added
@@ -225,6 +242,7 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.3.4]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.4
 [0.3.3]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.3
 [0.3.2]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.2
 [0.3.1]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.1

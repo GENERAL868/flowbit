@@ -46,6 +46,7 @@ What a malicious torrent, magnet link or website could do, and what stops it:
 | Dropping a file by mistake shares it publicly at once | Sharing dropped files and folders asks first |
 | Pasted text or the `add` command reading any local file | Only magnet links, http(s) links, info hashes, and `.torrent` files up to 20 MB |
 | A fake or changed update, or an old version with a known hole offered as a new one | Updates come over HTTPS and are signed for their exact version; the signature is checked after the download and again before installing. Nothing is installed without asking |
+| Something in the window asking the app for more than you did | Only files and folders you dropped or picked can be shared or translated, the download folder only changes in its own dialog, and numbers are kept in a safe range (`src-tauri/src/chosen.rs`, `prefs.rs`) |
 | Torrent and file names in the window (HTML injection) | Everything from torrents is escaped; the CSP allows no inline scripts; the window may only listen to events and only navigate inside the app |
 | API keys for translation services | Encrypted with Windows DPAPI for your account (on Linux, a file with mode 0600), sent only to their own service over HTTPS, never sent back to the window |
 

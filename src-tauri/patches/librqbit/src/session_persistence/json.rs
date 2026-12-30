@@ -147,6 +147,7 @@ impl JsonSessionPersistenceStore {
             torrent_bytes: Default::default(),
             only_files: torrent.only_files().clone(),
             is_paused: torrent.is_paused(),
+            ratelimits: torrent.shared().ratelimits.get_config(),
             output_folder: torrent.shared().options.output_folder.clone(),
         };
 
