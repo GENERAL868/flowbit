@@ -18,6 +18,8 @@ All notable changes to Flowbit. Versions follow [Semantic Versioning](https://se
 
 - The app checks more of what its window asks for: only files you dropped or picked can be shared or
   translated, and the download folder only changes in its own dialog.
+- `zbus` and `zvariant`, which connect Flowbit to the desktop on Linux, are updated because of known
+  vulnerabilities (RUSTSEC-2026-0740, RUSTSEC-2026-0741).
 
 ## [0.3.3] - 2026-12-29
 
