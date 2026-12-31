@@ -119,6 +119,11 @@ function withSize (key, n) {
   return tt(key, { size: '\u0001' }).replace('\u0001', num(bytes(n)))
 }
 
+// Speed limits in KB/s, 0 is none: "↓ 500 KB/s ↑ 50 KB/s"
+function limitText (down, up) {
+  return [down && `↓ ${down} KB/s`, up && `↑ ${up} KB/s`].filter(Boolean).join(' ')
+}
+
 function eta (seconds) {
   if (seconds == null) return ''
   const h = Math.floor(seconds / 3600)
@@ -395,6 +400,8 @@ function renderTorrent (t) {
     else if (t.totalBytes) meta.push(num(bytes(t.totalBytes)))
     if (t.fileCount) meta.push(t.fileCount === 1 ? tt('meta.file') : tt('meta.files', { count: t.fileCount }))
     if (active && !t.finished && t.etaSecs != null) meta.push(esc(eta(t.etaSecs)))
+    const limits = limitText(t.downloadLimit, t.uploadLimit)
+    if (limits) meta.push(tt('meta.limit', { limit: '\u0001' }).replace('\u0001', num(limits)))
     if (t.missingBytes) meta.push(`<span class="no-space">${withSize('meta.noSpace', t.missingBytes)}</span>`)
   }
 
@@ -427,6 +434,7 @@ function renderTorrent (t) {
         <button type="button" data-action="show-folder" data-id="${t.id}">${icon('folder')}${tt('menu.showFolder')}</button>
         <button type="button" data-action="copy-magnet" data-id="${t.id}">${icon('link')}${tt('menu.copyMagnet')}</button>
         <button type="button" data-action="save-torrent" data-id="${t.id}"${t.hasMetadata ? '' : ' disabled'}>${icon('save')}${tt('menu.saveTorrent')}</button>
+        <button type="button" data-action="limits" data-id="${t.id}">${icon('sliders')}${tt('menu.limits')}</button>
         <hr>
         <button type="button" data-action="remove" data-id="${t.id}">${icon('x')}${tt('menu.removeList')}</button>
         <button type="button" class="danger" data-action="remove-files" data-id="${t.id}">${icon('trash')}${tt('menu.removeFiles')}</button>
@@ -508,14 +516,12 @@ function renderStatusBar () {
   const snap = state.snapshot
   const prefs = state.info.prefs
   const active = snap.torrents.filter((x) => x.state === 'live').length
-  const limits = []
-  if (prefs.downloadLimit > 0) limits.push('↓ ' + prefs.downloadLimit + ' KB/s')
-  if (prefs.uploadLimit > 0) limits.push('↑ ' + prefs.uploadLimit + ' KB/s')
+  const limits = limitText(prefs.downloadLimit, prefs.uploadLimit)
   setHTML(bar, `
     <span class="down">${num('↓ ' + bytes(snap.downSpeed) + '/s')}</span>
     <span class="up">${num('↑ ' + bytes(snap.upSpeed) + '/s')}</span>
     <span>${tt('bar.torrents', { count: snap.torrents.length, active })}</span>
-    <span>${tt('bar.limit', { limit: limits.length ? limits.join(' ') : t('bar.off') })}</span>
+    <span>${tt('bar.limit', { limit: limits || t('bar.off') })}</span>
     ${snap.listenPort ? `<span class="push">${tt('bar.port', { port: snap.listenPort })}</span>` : ''}`)
 }
 
@@ -944,6 +950,17 @@ async function runTranslation () {
 // ---------------------------------------------------------------------------
 // Preferences
 
+// A speed limit in KB/s; empty is no limit
+function limitField (attributes, label, value) {
+  return `<label class="field"><span class="limit-label">${tt(label)}</span>
+    <span class="input-group"><input type="number" min="0" step="50" class="mono" ${attributes} placeholder="${tt('prefs.unlimited')}" value="${Number(value) > 0 ? Number(value) : ''}">
+    <span class="unit mono">KB/s</span></span></label>`
+}
+
+function limitValue (el) {
+  return Math.min(Math.max(Math.round(Number(el.value)) || 0, 0), 4e6)
+}
+
 function renderPreferences () {
   const info = state.info
   const p = info.prefs
@@ -959,10 +976,7 @@ function renderPreferences () {
     : `<div class="pref-row"><span class="pref-warning label" style="margin-inline-end:auto">${icon('alert')}${tt('prefs.notDefault')}</span>
         <button type="button" class="btn" data-action="make-default">${tt('prefs.makeDefault')}</button></div>`
 
-  const limit = (pref, label) => `
-    <label class="field"><span class="label" style="font-size:15px;font-weight:600">${tt(label)}</span>
-      <span class="input-group"><input type="number" min="0" step="50" class="mono" data-pref="${pref}" placeholder="${tt('prefs.unlimited')}" value="${Number(p[pref]) > 0 ? Number(p[pref]) : ''}">
-      <span class="unit mono">KB/s</span></span></label>`
+  const limit = (pref, label) => limitField(`data-pref="${pref}"`, label, p[pref])
 
   // Empty goes back to the number Flowbit starts with
   const amount = (pref, label, hint, min, max, first) => `
@@ -1160,6 +1174,15 @@ function renderModal () {
       <div class="modal-actions"><button type="button" class="btn cancel" data-action="close-modal">${tt('common.cancel')}</button>
         <button type="button" class="btn danger" data-action="confirm-remove-many">${tt('remove.ok')}</button></div>`
   }
+  if (m.id === 'limits') {
+    body = `<h1 id="limits-title">${tt('limits.title')}</h1>
+      <p class="ellipsis" dir="auto" title="${esc(m.name)}">${esc(m.name)}</p>
+      <form id="limits-form" novalidate>
+        <div class="pref-grid">${limitField('id="limit-down"', 'prefs.downLimit', m.download)}${limitField('id="limit-up"', 'prefs.upLimit', m.upload)}</div>
+        <p class="field-hint">${tt('limits.text')}</p>
+        <div class="modal-actions"><button type="button" class="btn cancel" data-action="close-modal">${tt('common.cancel')}</button>
+          <button type="submit" class="btn primary">${tt('common.save')}</button></div></form>`
+  }
   if (m.id === 'problem') body = renderProblem(m)
   if (m.id === 'default-app') {
     body = `<h1>${tt('defaultApp.title')}</h1>
@@ -1177,9 +1200,19 @@ function renderModal () {
   if (m.id === 'news') body = renderNews(m)
   const wide = m.id === 'update' || m.id === 'news'
   root.innerHTML = `<div class="modal"><div class="modal-background" data-action="close-modal"></div>
-    <section class="modal-content${m.id === 'problem' ? ' problem' : wide ? ' update' : ''}" role="${m.id === 'problem' ? 'alertdialog' : 'dialog'}" aria-modal="true"${m.id === 'problem' ? ' aria-labelledby="problem-title" aria-describedby="problem-text"' : wide ? ' aria-labelledby="update-title"' : ''}>${body}</section></div>`
+    <section class="modal-content${m.id === 'problem' ? ' problem' : wide ? ' update' : ''}" role="${m.id === 'problem' ? 'alertdialog' : 'dialog'}" aria-modal="true"${m.id === 'problem' ? ' aria-labelledby="problem-title" aria-describedby="problem-text"' : wide ? ' aria-labelledby="update-title"' : m.id === 'limits' ? ' aria-labelledby="limits-title"' : ''}>${body}</section></div>`
   if (m.id === 'update') renderUpdateState()
   if (m.id === 'problem' || m.id === 'news') root.querySelector('.modal-actions .btn:last-child').focus()
+
+  if (m.id === 'limits') {
+    $('limit-down').select()
+    $('limits-form').addEventListener('submit', (e) => {
+      e.preventDefault()
+      const limits = { id: m.torrent, download: limitValue($('limit-down')), upload: limitValue($('limit-up')) }
+      closeModal()
+      act(invoke('set_torrent_limits', limits))
+    })
+  }
 
   const input = $('magnet-input')
   if (input) {
@@ -1611,6 +1644,11 @@ function handleAction (el, event) {
       state.menu = null
       act(invoke('save_torrent_file', { id }), (saved) => { if (saved) showInfo(t('msg.torrentSaved')) })
       break
+    case 'limits': {
+      const x = state.snapshot.torrents.find((y) => y.id === id)
+      if (x) openModal({ id: 'limits', torrent: id, name: x.name || '…', download: x.downloadLimit, upload: x.uploadLimit })
+      break
+    }
     case 'remove':
     case 'remove-files':
       openModal({ id: 'remove', torrent: id, deleteFiles: action === 'remove-files' })

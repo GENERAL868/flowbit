@@ -20,6 +20,7 @@ Changes from the published crate, each marked "Flowbit patch" in the code:
 | `src/storage/mod.rs`, `src/storage/filesystem/fs.rs`, `src/storage/middleware/*.rs` | New `TorrentStorage::on_file_completed()`. The filesystem storage reopens a finished file read-only, and reopens it for writing if it's ever written to again. A read/write handle kept on Windows stops other programs (Explorer's thumbnails, players, antivirus) from opening the file with read-only sharing. |
 | `src/torrent_state/live/mod.rs`, `src/torrent_state/initializing.rs` | Call `on_file_completed()` when a file's last piece is verified, and at startup for files that are already complete. Both places had a comment saying files are reopened read-only, but no code did it. |
 | `src/torrent_state/live/mod.rs` | `max_request_window` above 128 is only used with a peer once its extended handshake says it accepts that many. Peers drop the requests beyond what they accept. |
+| `src/limits.rs`, `src/torrent_state/mod.rs`, `src/torrent_state/live/mod.rs`, `src/session.rs`, `src/session_persistence/*.rs` | A torrent's own speed limits can be changed at any time with `Session::set_torrent_limits()`, stay when it's paused, and are saved with it. Limits under 16 KB/s slow a torrent down instead of failing, and a new limit also counts for those already waiting for the old one. |
 
 Moving to a new version: merge it with the old published version as the common ancestor (`git merge`),
 then go through this list. Dropped with 9.1.0, which has them too: the checks behind rqbit #674 and

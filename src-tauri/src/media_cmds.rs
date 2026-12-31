@@ -92,18 +92,29 @@ pub async fn library_items(state: State<'_, AppState>) -> CmdResult<Vec<LibraryI
 }
 
 #[tauri::command]
-pub fn set_watched(state: State<'_, AppState>, info_hash: String, file: usize, watched: bool) {
+pub async fn set_watched(
+    state: State<'_, AppState>,
+    info_hash: String,
+    file: usize,
+    watched: bool,
+) -> CmdResult<()> {
+    // Only for files in the list: the library is saved, and would keep anything
+    let engine = state.engine().await?;
+    let torrent = engine.list().into_iter().find(|t| t.info_hash == info_hash);
+    let torrent = torrent.ok_or("torrent not found")?;
+    engine.file_path(torrent.id, file).map_err(err)?;
     state.library.update(&library::key(&info_hash, file), |s| {
         s.watched = watched;
         if !watched {
             s.position = 0.0;
         }
     });
+    Ok(())
 }
 
 #[tauri::command]
 pub fn poster(state: State<'_, AppState>, info_hash: String) -> Option<String> {
-    if !info_hash.chars().all(|c| c.is_ascii_hexdigit()) {
+    if info_hash.len() != 40 || !info_hash.chars().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
     posters::data_url(&posters::path(&state.data_dir, &info_hash))
@@ -179,10 +190,11 @@ pub struct SubtitleInfo {
     preview: Vec<String>,
 }
 
-fn subtitle_info(path: &Path) -> anyhow::Result<SubtitleInfo> {
+/// Reads a subtitle file the user chose, which can be translated from then on
+fn subtitle_info(state: &AppState, path: &Path) -> anyhow::Result<SubtitleInfo> {
     let doc = subtitles::read(path)?;
     Ok(SubtitleInfo {
-        path: path.to_string_lossy().into_owned(),
+        path: state.chosen.add(path),
         name: path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -211,7 +223,7 @@ pub fn pick_subtitle(
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else {
         return Ok(None);
     };
-    subtitle_info(&path).map(Some).map_err(err)
+    subtitle_info(&state, &path).map(Some).map_err(err)
 }
 
 /// A subtitle file dropped on the window, or from a torrent
@@ -222,14 +234,17 @@ pub async fn open_subtitle(
     torrent: Option<(usize, usize)>,
 ) -> CmdResult<SubtitleInfo> {
     let path = match (path, torrent) {
-        (Some(p), _) => PathBuf::from(p),
+        (Some(p), _) => {
+            state.chosen.check(&p).map_err(err)?;
+            PathBuf::from(p)
+        }
         (None, Some((id, file))) => {
             let engine = state.engine().await?;
             engine.file_path(id, file).map_err(err)?
         }
         _ => return Err("no subtitle file".into()),
     };
-    subtitle_info(&path).map_err(err)
+    subtitle_info(&state, &path).map_err(err)
 }
 
 /// The engine, language and options come from the preferences (the window saves
@@ -257,6 +272,7 @@ pub async fn translate_subtitle(
     state: State<'_, AppState>,
     request: TranslateRequest,
 ) -> CmdResult<Option<String>> {
+    state.chosen.check(&request.path).map_err(err)?;
     let source = PathBuf::from(&request.path);
     let doc = subtitles::read(&source).map_err(err)?;
     if doc.cues.is_empty() {
@@ -370,7 +386,7 @@ pub async fn translate_subtitle(
         subtitles::output_path(&source, &target)
     };
     std::fs::write(&out_path, output.as_bytes()).map_err(err)?;
-    Ok(Some(out_path.to_string_lossy().into_owned()))
+    Ok(Some(state.chosen.add(&out_path)))
 }
 
 /// Saves an API key (encrypted), or removes it when empty. Returns the services with keys.
@@ -414,8 +430,9 @@ pub fn open_help(app: AppHandle, page: String) -> CmdResult<()> {
 
 /// Shows a translated subtitle file in its folder (only subtitle files)
 #[tauri::command]
-pub fn reveal_path(app: AppHandle, path: String) -> CmdResult<()> {
+pub fn reveal_path(app: AppHandle, state: State<'_, AppState>, path: String) -> CmdResult<()> {
     use tauri_plugin_opener::OpenerExt;
+    state.chosen.check(&path).map_err(err)?;
     let path = PathBuf::from(path);
     if !path.is_file() || subtitles::Format::from_path(&path).is_none() {
         return Err("not a subtitle file".into());

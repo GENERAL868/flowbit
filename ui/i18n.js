@@ -47,6 +47,7 @@ const STRINGS = {
     'meta.file': '1 file',
     'meta.files': '{count} files',
     'meta.noSpace': 'Needs {size} more space',
+    'meta.limit': 'Limit {limit}',
     'eta.long': 'more than a day remaining',
     'eta.hours': '{h} h {m} min remaining',
     'eta.minutes': '{m} min {s} s remaining',
@@ -67,6 +68,7 @@ const STRINGS = {
     'menu.showFolder': 'Show in folder',
     'menu.copyMagnet': 'Copy magnet link',
     'menu.saveTorrent': 'Save .torrent file…',
+    'menu.limits': 'Speed limit…',
     'menu.removeList': 'Remove from list…',
     'menu.removeFiles': 'Remove and delete files…',
 
@@ -96,6 +98,10 @@ const STRINGS = {
     'add.chooseFolder': 'Choose folder…',
     'common.cancel': 'Cancel',
     'common.close': 'Close',
+    'common.save': 'Save',
+
+    'limits.title': 'Speed limit for this torrent',
+    'limits.text': 'Leave a field empty for no limit. The limits in Preferences still apply to all torrents together. With a low download limit, a video may pause while it downloads.',
 
     'remove.title': 'Remove torrent?',
     'remove.deleteFiles': 'Also delete its downloaded files',
@@ -447,6 +453,7 @@ const STRINGS = {
     'meta.of': '{done} من {total}',
     'meta.file': 'ملف واحد',
     'meta.noSpace': 'المساحة الناقصة: {size}',
+    'meta.limit': 'الحد {limit}',
     'meta.files': 'ملف واحد|ملفان|{count} ملفات|{count} ملفًا|{count} ملف',
     'eta.long': 'المتبقي: أكثر من يوم',
     'eta.hours': 'المتبقي: {h} س {m} د',
@@ -468,6 +475,7 @@ const STRINGS = {
     'menu.showFolder': 'إظهار في المجلد',
     'menu.copyMagnet': 'نسخ الرابط المغناطيسي',
     'menu.saveTorrent': 'حفظ ملف التورنت…',
+    'menu.limits': 'حد السرعة…',
     'menu.removeList': 'إزالة من القائمة…',
     'menu.removeFiles': 'إزالة وحذف الملفات…',
 
@@ -497,6 +505,10 @@ const STRINGS = {
     'add.chooseFolder': 'اختيار مجلد…',
     'common.cancel': 'إلغاء',
     'common.close': 'إغلاق',
+    'common.save': 'حفظ',
+
+    'limits.title': 'حد السرعة لهذا التورنت',
+    'limits.text': 'اترك الخانة فارغة لإلغاء الحد. وتبقى الحدود التي في الإعدادات سارية على جميع ملفات التورنت معًا. وإذا كان حد التنزيل منخفضًا، فقد يتوقف الفيديو أحيانًا أثناء تنزيله.',
 
     'remove.title': 'هل تريد حذف التورنت؟',
     'remove.deleteFiles': 'حذف ملفاته المنزّلة أيضًا',

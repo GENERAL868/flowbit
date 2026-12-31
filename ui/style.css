@@ -1029,6 +1029,19 @@ label.pref-row {
   border-top: 1px solid var(--line);
 }
 
+.limit-label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+#limits-form .pref-grid {
+  padding: 0 0 12px;
+}
+
+#limits-form .modal-actions {
+  padding-top: 20px;
+}
+
 .pref-warning {
   display: inline-flex;
   align-items: center;

@@ -5,7 +5,7 @@
 //! the drop. So WebView2 takes the drop itself, the page passes the dropped files to
 //! us with postMessageWithAdditionalObjects, and we read their paths here.
 
-use tauri::{Emitter, WebviewWindow};
+use tauri::{Emitter, Manager, WebviewWindow};
 use webview2_com::{
     take_pwstr,
     Microsoft::Web::WebView2::Win32::{
@@ -14,6 +14,8 @@ use webview2_com::{
     WebMessageReceivedEventHandler,
 };
 use windows::core::{Interface, PWSTR};
+
+use crate::AppState;
 
 /// Message the page sends with the dropped files attached
 const DROP_MESSAGE: &str = "flowbit-drop";
@@ -52,7 +54,8 @@ pub fn install(window: &WebviewWindow) {
                 };
                 let mut path = PWSTR::null();
                 if file.Path(&mut path).is_ok() {
-                    paths.push(take_pwstr(path));
+                    let path = take_pwstr(path);
+                    paths.push(app.state::<AppState>().chosen.add(path.as_ref()));
                 }
             }
             if !paths.is_empty() {
