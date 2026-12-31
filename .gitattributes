@@ -7,3 +7,6 @@
 *.torrent binary
 *.sh text eol=lf
 src-tauri/fuzz/seeds/** binary
+# Code from others, which GitHub leaves out of the languages
+src-tauri/patches/** linguist-vendored
+*.mjs text eol=lf

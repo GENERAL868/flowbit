@@ -1,0 +1,72 @@
+name: Bug report · بلاغ عن مشكلة
+description: Something doesn't work as it should · شيء لا يعمل كما ينبغي
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. Write in English or Arabic, whichever you like.
+        شكرًا لك. اكتب بالعربية أو الإنجليزية كما تشاء.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? · ماذا حدث؟
+      description: What you did, what you expected, and what happened instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce · الخطوات التي تُظهر المشكلة
+      placeholder: |
+        1. Add a magnet link…
+        2. Open the files…
+        3. …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Flowbit version · إصدار Flowbit
+      description: Shown at the bottom of Preferences. If it isn't the newest, please try that first.
+      placeholder: "0.3.5"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Which download? · أي نسخة؟
+      options:
+        - Windows installer
+        - Windows portable
+        - Linux .deb
+        - Linux .rpm
+        - Linux AppImage
+        - Built from source
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system · نظام التشغيل
+      placeholder: Windows 11 24H2, Ubuntu 24.04, Fedora 41…
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language in Flowbit · لغة Flowbit
+      options:
+        - English
+        - العربية
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical details · التفاصيل التقنية
+      description: If Flowbit showed an error, copy what's under "Technical details". Remove anything private.
+      render: text
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else? · هل من شيء آخر؟
+      description: Please don't link torrents of copyrighted material. A public test torrent (a Linux ISO, for example) is fine.

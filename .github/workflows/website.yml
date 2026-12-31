@@ -5,7 +5,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: [site/**, docs/screenshots/**, assets/**, ui/fonts/**, .github/workflows/website.yml]
+    paths: [site/**, docs/screenshots/**, assets/**, ui/fonts/**, 'CHANGELOG*.md', .github/workflows/website.yml]
   release:
     types: [published]
   workflow_dispatch:
@@ -31,8 +31,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
-          node site/build.mjs "${tag#v}"
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          node site/build.mjs "$RUNNER_TEMP/releases.json"
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

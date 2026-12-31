@@ -42,7 +42,7 @@ Flowbit's window uses the web view of your system: [Microsoft Edge WebView2](htt
 
 ## The website
 
-[Flowbit's website](https://general868.github.io/flowbit/) has no cookies, analytics or parts from other sites. It's hosted on GitHub Pages, so GitHub sees the IP address of visitors.
+[Flowbit's website](https://general868.github.io/flowbit/) has no cookies, analytics or parts from other sites. When you check a file there, it's read on your computer and never uploaded. It's hosted on GitHub Pages, so GitHub sees the IP address of visitors.
 
 ## Changes and questions
 

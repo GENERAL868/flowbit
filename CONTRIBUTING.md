@@ -5,16 +5,25 @@ Thanks for helping. Bug reports, translations and pull requests are all welcome.
 ## Reporting bugs and ideas
 
 Open an [issue](https://github.com/GENERAL868/flowbit/issues/new/choose) and pick a template.
-For bugs, include your Flowbit and Windows versions and the steps that show the problem. Please
+English and Arabic are both fine. For bugs, include the version of Flowbit, your system, and the
+steps that show the problem. Please
 don't attach torrents of copyrighted material.
 
 Security problems go through [private reporting](SECURITY.md), not public issues.
 
+## What to work on
+
+The [roadmap](https://github.com/GENERAL868/flowbit/issues/80) says what's planned and when. For
+anything that isn't there, open an issue first, so nobody does the work for nothing.
+
+Labels say what an issue is about: the kind (`bug`, `enhancement`, `security`…), the part of
+Flowbit (`area: ui`, `area: engine`…), and the system when it's only one (`platform: linux`).
+
 ## Building
 
-See [Building](docs/DEVELOPMENT.md#building). In short: Rust (MSVC), Node.js 20+, `mpv.exe` in
-`src-tauri/resources/mpv/`, then `npm install` and `npx tauri dev` for a debug window or
-`npx tauri build` for the installer.
+See [Building](docs/DEVELOPMENT.md#building) for Windows and Linux. In short, on Windows: Rust
+(MSVC), Node.js 20+, `mpv.exe` in `src-tauri/resources/mpv/`, then `npm install` and
+`npx tauri dev` for a debug window or `npx tauri build` for the installer.
 
 For tests and trying things out without touching your own data, point Flowbit at a scratch
 folder:
@@ -41,7 +50,7 @@ npx tauri dev
   in **both English and Arabic**. If you can't write the Arabic, say so in the pull request and
   someone will add it.
 - The UI is plain JavaScript with no build step; please keep it that way.
-- Changes to `src-tauri/patches/librqbit` must stay marked "Flowbit patch" and be listed in
+- Changes to the libraries in `src-tauri/patches` must stay marked "Flowbit patch" and be listed in
   `patches/librqbit/PATCHES.md` (the Apache-2.0 license requires it).
 
 ## Translations

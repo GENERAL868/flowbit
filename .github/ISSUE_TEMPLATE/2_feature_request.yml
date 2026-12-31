@@ -1,0 +1,24 @@
+name: Idea · اقتراح
+description: Something that would make Flowbit better · فكرة تجعل Flowbit أفضل
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have a look at the [roadmap](https://github.com/GENERAL868/flowbit/issues/80) first: it may be planned already.
+        اطّلع أولًا على [خارطة الطريق](https://github.com/GENERAL868/flowbit/issues/80)، فقد تكون فكرتك فيها. واكتب بالعربية أو الإنجليزية.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do? · ماذا تريد أن تفعل؟
+      description: The problem or the situation, more than the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Flowbit help? · كيف يمكن أن يساعدك Flowbit؟
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you do it today? · كيف تفعل ذلك الآن؟
