@@ -12,25 +12,30 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/GENERAL868/flowbit/releases/latest/download/Flowbit-setup.exe"><img src="assets/download-windows.svg" height="48" alt="Download for Windows"></a>
+  <a href="https://general868.github.io/flowbit/get/windows/"><img src="assets/download-windows.svg" height="48" alt="Download for Windows"></a>
   &nbsp;
-  <a href="#linux"><img src="assets/download-linux.svg" height="48" alt="Download for Linux"></a>
+  <a href="#download"><img src="assets/download-linux.svg" height="48" alt="Download for Linux"></a>
 </p>
 
 <p align="center">
-  <sub>Windows 10 and 11, 64-bit · <a href="#windows">Portable version</a> · <a href="#good-to-know">Windows shows a warning?</a></sub>
+  <sub>Windows 10 and 11, 64-bit · <a href="https://general868.github.io/flowbit/get/portable/">Portable version</a> · <a href="#questions">Windows shows a warning?</a></sub>
 </p>
 
 <p align="center">
-  <a href="https://github.com/GENERAL868/flowbit/releases/latest"><img src="https://img.shields.io/github/v/release/GENERAL868/flowbit?label=release&color=3DDC97&cacheSeconds=600" alt="Latest release"></a>
-  <a href="https://github.com/GENERAL868/flowbit/actions/workflows/ci.yml"><img src="https://github.com/GENERAL868/flowbit/actions/workflows/ci.yml/badge.svg?event=pull_request" alt="CI status"></a>
-  <a href="https://scorecard.dev/viewer/?uri=github.com/GENERAL868/flowbit"><img src="https://api.scorecard.dev/projects/github.com/GENERAL868/flowbit/badge" alt="OpenSSF Scorecard"></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-blue" alt="Windows and Linux">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
+  <a href="https://github.com/GENERAL868/flowbit/releases/latest"><img src="https://img.shields.io/github/v/release/GENERAL868/flowbit?label=release&cacheSeconds=600&style=flat-square&labelColor=1F2630&color=2A9D6E" alt="Latest release"></a>
+  <a href="https://github.com/GENERAL868/flowbit/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/GENERAL868/flowbit/ci.yml?event=pull_request&label=tests&style=flat-square&labelColor=1F2630" alt="Tests"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/GENERAL868/flowbit"><img src="https://img.shields.io/ossf-scorecard/github.com/GENERAL868/flowbit?label=openssf%20scorecard&style=flat-square&labelColor=1F2630" alt="OpenSSF Scorecard"></a>
+  <a href="#download"><img src="https://img.shields.io/badge/systems-Windows%20%7C%20Linux-2A9D6E?style=flat-square&labelColor=1F2630&color=2A9D6E" alt="Windows and Linux"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2A9D6E?style=flat-square&labelColor=1F2630&color=2A9D6E" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <a href="https://general868.github.io/flowbit/">Website</a> · <b>English</b> · <a href="README.ar.md">العربية</a>
+  <a href="https://general868.github.io/flowbit/"><b>Website</b></a> ·
+  <a href="#download">Download</a> ·
+  <a href="https://general868.github.io/flowbit/changes/">What's new</a> ·
+  <a href="https://github.com/GENERAL868/flowbit/issues/80">Roadmap</a> ·
+  <a href="#questions">Questions</a> ·
+  <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center">
@@ -78,28 +83,19 @@ Google Translate works with no setup. You can also use DeepL, LibreTranslate or 
 
 ## Download
 
-Get the latest version from the **[Releases page](https://github.com/GENERAL868/flowbit/releases/latest)**.
+Every link gets the newest version, and shows what to do next.
 
-### Windows
-
-For Windows 10 and 11, 64-bit. mpv is included.
-
-| File | What it is |
-|---|---|
-| `Flowbit-x.y.z-setup.exe` | Installer, for your account only (no admin rights) |
-| `Flowbit-x.y.z-portable.zip` | Portable: unzip anywhere and run `Flowbit.exe`; settings stay in the folder |
-
-### Linux
-
-For 64-bit distributions from 2022 on. The `.deb` and `.rpm` packages install mpv for you.
-
-| Distribution | File | Install |
+| Your system | Download | |
 |---|---|---|
-| Ubuntu, Debian, Mint, Pop!_OS… | `Flowbit-x.y.z-linux-amd64.deb` | `sudo apt install ./Flowbit-x.y.z-linux-amd64.deb` |
-| Fedora, openSUSE, RHEL… | `Flowbit-x.y.z-linux-x86_64.rpm` | `sudo dnf install ./Flowbit-x.y.z-linux-x86_64.rpm` |
-| Any other | `Flowbit-x.y.z-linux-x86_64.AppImage` | Install `mpv`, then `chmod +x Flowbit-*.AppImage` and run it |
+| **Windows 10 and 11** | **[Installer](https://general868.github.io/flowbit/get/windows/)** | For your account only, without admin rights |
+| **Windows**, without installing | [Portable version](https://general868.github.io/flowbit/get/portable/) | Unzip it anywhere. Settings stay in its folder |
+| **Ubuntu, Debian, Mint, Pop!_OS** | [.deb package](https://general868.github.io/flowbit/get/deb/) | Installs mpv, the video player, with it |
+| **Fedora, RHEL, openSUSE** | [.rpm package](https://general868.github.io/flowbit/get/rpm/) | Installs mpv, the video player, with it |
+| **Any other Linux** | [AppImage](https://general868.github.io/flowbit/get/appimage/) | Install mpv first |
 
-## Good to know
+For 64-bit computers. On Windows, mpv is included; Linux distributions from 2022 on work. Older versions are on the [Releases page](https://github.com/GENERAL868/flowbit/releases).
+
+## Questions
 
 <details>
 <summary><b>Windows says it protected my PC</b></summary>
@@ -110,7 +106,7 @@ Flowbit isn't code-signed yet, so SmartScreen warns about it. Choose <b>More inf
 <details>
 <summary><b>Is my file the real one?</b></summary>
 <br>
-From 0.2.0 on, every file is built on GitHub from this repository, with a signed proof. Check yours with the <a href="https://cli.github.com">GitHub CLI</a>:<br>
+From 0.2.0 on, every file is built on GitHub from this repository, with a signed proof. <a href="https://general868.github.io/flowbit/#check">Check yours on the website</a>: it's compared on your computer and never uploaded. Or use the <a href="https://cli.github.com">GitHub CLI</a>:<br>
 <code>gh attestation verify &lt;file&gt; --repo GENERAL868/flowbit</code>
 </details>
 
@@ -151,7 +147,7 @@ Bug reports, translations and pull requests are welcome.
 - [Contributing guide](CONTRIBUTING.md) and [code of conduct](CODE_OF_CONDUCT.md)
 - [Building from source and how the code is laid out](docs/DEVELOPMENT.md)
 - [Security policy](SECURITY.md): how to report a problem privately, and what's already protected
-- [Changelog](CHANGELOG.md)
+- [Roadmap](https://github.com/GENERAL868/flowbit/issues/80) and [changelog](CHANGELOG.md)
 
 ## License
 

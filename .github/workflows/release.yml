@@ -264,16 +264,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$VERSION"
+          # The text after # is shown on the release's page. Names and addresses stay the same.
+          files=()
+          for file in dist/*; do
+            case "$file" in
+              dist/Flowbit-setup.exe) file+="#Flowbit-setup.exe (the same installer, for the website's button)" ;;
+              dist/latest.json) file+="#latest.json (for updates inside Flowbit)" ;;
+            esac
+            files+=("$file")
+          done
           state="$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || echo none)"
           case "$state" in
             false) echo "::error::$tag is already published"; exit 1 ;;
-            # A draft from an earlier run: new files, and its text stays as it is
+            # A draft made before, by hand or by an earlier run: its text and author stay
             true)
-              gh release upload "$tag" dist/* --clobber
+              gh release upload "$tag" "${files[@]}" --clobber
               gh release edit "$tag" --draft --target "$GITHUB_SHA" ;;
             *)
-              ./.github/scripts/release-notes.sh "$VERSION" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
-              gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" \
+              node .github/scripts/release-notes.mjs "$VERSION" > "$RUNNER_TEMP/notes.md"
+              gh release create "$tag" "${files[@]}" --draft --target "$GITHUB_SHA" \
                 --title "Flowbit $VERSION" --notes-file "$RUNNER_TEMP/notes.md" ;;
           esac
           echo "The draft is ready: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases" >> "$GITHUB_STEP_SUMMARY"

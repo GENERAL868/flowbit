@@ -11,7 +11,7 @@ Please report it privately through GitHub:
 Don't open a public issue.
 
 Include what an attacker can do, the steps or a sample torrent / magnet link / web page that shows
-it, and the Flowbit and Windows versions. You'll get an answer within a week, and credit in the
+it, and the versions of Flowbit and of your system. You'll get an answer within a week, and credit in the
 release notes if you want it.
 
 ## Scope
@@ -60,12 +60,13 @@ What a malicious torrent, magnet link or website could do, and what stops it:
 - **The build itself:** actions are pinned to a commit, and zizmor checks the workflows.
 - **Releases:** built on GitHub from the public code, never on someone's computer. mpv for Windows
   is downloaded from its builder and checked against a known hash. Every file has a signed
-  attestation: `gh attestation verify <file> --repo GENERAL868/flowbit`.
+  attestation: `gh attestation verify <file> --repo GENERAL868/flowbit`. The website can also
+  [compare a file](https://general868.github.io/flowbit/#check) with every one we've published.
 - **The project:** [OpenSSF Scorecard](https://scorecard.dev/viewer/?uri=github.com/GENERAL868/flowbit),
   every week.
 
-Two known advisories stay open, because the fixed versions don't fit the libraries that use them.
-Neither can happen in Flowbit:
+Two known advisories can't be fixed yet, because the fixed versions don't fit the libraries that
+use them. Neither can happen in Flowbit:
 
 - `ringbuf` 0.4.8 (RUSTSEC-2026-0293), through librqbit's uTP code, needs an element whose `Drop`
   panics. uTP only stores bytes, and uTP is off here.

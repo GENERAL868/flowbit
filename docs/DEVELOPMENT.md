@@ -71,10 +71,14 @@ For a portable copy, put `Flowbit.exe` and the `resources` folder from `src-taur
 GitHub builds every file people download, with [`release.yml`](../.github/workflows/release.yml):
 
 1. In a pull request, set the new version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml`, `package.json` and their lock files, and describe it in `CHANGELOG.md` and `CHANGELOG.ar.md`, with the same points: Flowbit shows them to people who update.
-2. Merge it. The workflow builds the Windows and Linux files, starts them, signs the updates and an attestation for each file, and makes a draft release. Its text comes from `CHANGELOG.md` and [`release-notes.md`](../.github/release-notes.md).
+2. Merge it. The workflow builds the Windows and Linux files, starts them, signs the updates and an attestation for each file, and makes a draft release. Its text is [`release-notes.md`](../.github/release-notes.md), filled from both changelogs. To see it before: `node .github/scripts/release-notes.mjs 0.3.5`. A draft for the version that's already there keeps its author and text, and only gets the files.
 3. Look at the draft and publish it. That also creates the tag, and people who have Flowbit are asked to update within a day.
 
 To try the build without a release, run the workflow by hand on another branch. A new mpv needs its address and hashes changed in the workflow.
+
+### Versions and tags
+
+Versions are `major.minor.patch`, and each has one tag, `v0.3.5`, on the commit it was built from. The second number goes up when a [stage of the roadmap](https://github.com/GENERAL868/flowbit/issues/80) begins, the third for every release in it, and 1.0.0 is the end of the roadmap. Publishing the draft makes the tag. Tags are never moved or deleted: attestations and the checksums on the website are about them.
 
 ### Updates and their key
 
@@ -88,7 +92,15 @@ Updates are signed with a key of their own, apart from the attestations:
 
 ## Website
 
-[The website](https://general868.github.io/flowbit/) is in `site/`: `template.html` is the page, `text.mjs` has its texts in both languages, and `build.mjs` puts them together with the screenshots and fonts. To look at it, run `node site/build.mjs` and open `site/dist/index.html`.
+[The website](https://general868.github.io/flowbit/) is in `site/`: `layout.html` is what every page has, and `home.html`, `changes.html` and `get.html` are the pages. `text.mjs` has the texts in both languages, the changelogs are the list of changes, and `build.mjs` puts it all together. To look at it, with file sizes and the file check:
+
+```bash
+gh api repos/GENERAL868/flowbit/releases > releases.json
+node site/build.mjs releases.json
+python -m http.server -d site/dist
+```
+
+Each download has its own page, such as [`get/deb/`](https://general868.github.io/flowbit/get/deb/), which starts it and says what to do next. Link to those: they're always about the newest version.
 
 [`website.yml`](../.github/workflows/website.yml) publishes it when `site/` changes on `main`, and after each release, so the download links are for the newest one. `site/images` has the library and translator screenshots without the sidebar, 1368 × 1000: make them again when those in `docs/screenshots` change.
 

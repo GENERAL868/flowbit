@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="{{lang}}" dir="{{dir}}">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{pageTitle}}</title>
+  <meta name="description" content="{{pageDescription}}">
+  <meta name="theme-color" content="#0B0E13">
+  <link rel="canonical" href="{{url}}{{path}}">
+  <link rel="alternate" hreflang="en" href="{{url}}{{page}}">
+  <link rel="alternate" hreflang="ar" href="{{url}}ar/{{page}}">
+  <link rel="alternate" hreflang="x-default" href="{{url}}{{page}}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Flowbit">
+  <meta property="og:locale" content="{{locale}}">
+  <meta property="og:title" content="{{pageTitle}}">
+  <meta property="og:description" content="{{pageDescription}}">
+  <meta property="og:url" content="{{url}}{{path}}">
+  <meta property="og:image" content="{{url}}images/social-preview.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="{{base}}images/icon.png">
+  <link rel="stylesheet" href="{{base}}site.css">
+  <script src="{{base}}site.js" defer></script>
+{{head}}</head>
+<body>
+  <a class="skip" href="#main">{{skip}}</a>
+  <div class="strip" id="strip" aria-hidden="true"></div>
+  <header class="top wrap">
+    <a class="brand" href="{{home}}" dir="ltr">
+      <svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#181D26"/><g fill="#3DDC97"><rect x="15" y="14" width="10" height="10" rx="2.5"/><rect x="15" y="27" width="10" height="10" rx="2.5"/><rect x="15" y="40" width="10" height="10" rx="2.5"/><rect x="28" y="20.5" width="10" height="10" rx="2.5"/><rect x="28" y="33.5" width="10" height="10" rx="2.5"/></g><rect x="41" y="27" width="10" height="10" rx="2.5" fill="#E8ECF2"/></svg>
+      Flowbit</a>
+    <nav>
+      <a class="wide" href="{{home}}#features">{{navFeatures}}</a>
+      <a class="wide" href="{{home}}#download">{{navDownload}}</a>
+      <a class="wide" href="{{home}}changes/">{{navNews}}</a>
+      <a class="wide" href="{{home}}#questions">{{navQuestions}}</a>
+      <a href="{{repo}}" dir="ltr">GitHub</a>
+      <a href="{{otherPage}}" lang="{{otherLang}}" hreflang="{{otherLang}}">{{other}}</a>
+    </nav>
+  </header>
+
+  <main id="main">
+{{main}}
+  </main>
+
+  <footer class="wrap">
+    <p>{{footNote}}</p>
+    <nav>
+      <a href="{{repo}}">{{footCode}}</a>
+      <a href="{{repo}}/blob/main/PRIVACY.md">{{footPrivacy}}</a>
+      <a href="{{home}}changes/">{{footChanges}}</a>
+      <a href="{{repo}}/issues/80">{{footRoadmap}}</a>
+      <a href="{{repo}}/blob/main/THIRD_PARTY_NOTICES.md">{{footLicenses}}</a>
+    </nav>
+  </footer>
+</body>
+</html>

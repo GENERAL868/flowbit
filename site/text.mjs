@@ -7,6 +7,7 @@ export default {
     navFeatures: 'Features',
     navDownload: 'Download',
     navQuestions: 'Questions',
+    navNews: 'What’s new',
     other: 'العربية',
     otherLang: 'ar',
     headline: 'Watch torrents while they download',
@@ -41,7 +42,7 @@ export default {
       ['Updates when you say so', 'It shows what’s new first, then asks.']
     ],
     downloadTitle: 'Download Flowbit',
-    downloadText: 'Free, with every feature included. <a href="{{repo}}/releases/latest">What’s new in <bdi>{{version}}</bdi></a>',
+    downloadText: 'Free, with every feature included. <a href="{{home}}changes/">What’s new in <bdi>{{version}}</bdi></a>',
     winNote: 'Windows 10 and 11, 64-bit. The video player is included.',
     winSetup: 'Installer',
     winSetupNote: 'The usual choice. No admin rights needed.',
@@ -53,10 +54,54 @@ export default {
     debNote: 'Ubuntu, Debian, Mint, Pop!_OS',
     rpmNote: 'Fedora, openSUSE, RHEL',
     appimageNote: 'Any other. Install mpv first.',
+    checkTitle: 'Is your file the real one?',
+    checkText: 'Give this page any Flowbit file, and it’s compared with every file we’ve published. Your computer does the work: nothing is uploaded.',
+    checkButton: 'Choose a file',
+    checkDrop: 'or drop it here',
+    checkReading: 'Checking {file}…',
+    checkReal: 'It’s real. This is {name}, exactly as we published it.',
+    checkOlder: 'It’s real. This is {name}, and there’s a newer version: {version}.',
+    checkUnknown: 'We didn’t publish this file. If the download was cut off, get it again from this page. Otherwise, don’t open it.',
+    checkFailed: 'Couldn’t check the file. Reload the page and try again.',
+    changesTitle: 'What’s new in Flowbit',
+    changesText: 'Every version and what changed in it. <a href="{{repo}}/issues/80">See what’s coming next</a>',
+    changesDescription: 'Every version of Flowbit, the open-source torrent client for Windows and Linux, and what changed in it.',
+    headings: { Added: 'New', Changed: 'Changed', Fixed: 'Fixed', Security: 'Security' },
+    filesOf: 'Files of <bdi>{version}</bdi>',
+    getTitle: 'Flowbit is on its way',
+    getAgain: 'If the download didn’t start, <a href="{{file}}">get the file here</a>.',
+    getCheck: 'Want to be sure? <a href="{{home}}#check">Check that your file is the real one</a>',
+    copy: 'Copy',
+    copied: 'Copied',
+    get: {
+      windows: [
+        'Open <code>{{filename}}</code> from your downloads.',
+        'If Windows shows a warning, choose <b>More info</b>, then <b>Run anyway</b>. Flowbit isn’t code-signed yet, so Windows doesn’t recognize it.',
+        'Paste a magnet link into Flowbit, or drop a <code>.torrent</code> file on its window.'
+      ],
+      portable: [
+        'Unzip <code>{{filename}}</code> into any folder, on a USB stick if you like.',
+        'Run <code>Flowbit.exe</code> in that folder. Your settings stay next to it.',
+        'If Windows shows a warning, choose <b>More info</b>, then <b>Run anyway</b>. Flowbit isn’t code-signed yet, so Windows doesn’t recognize it.'
+      ],
+      deb: [
+        'Open a terminal in the folder with the file, and install it. The video player, mpv, comes along.<pre>sudo apt install ./{{filename}}</pre>',
+        'Open Flowbit from your apps, and paste a magnet link.'
+      ],
+      rpm: [
+        'Open a terminal in the folder with the file, and install it. The video player, mpv, comes along.<pre>sudo dnf install ./{{filename}}</pre>On openSUSE:<pre>sudo zypper install ./{{filename}}</pre>',
+        'Open Flowbit from your apps, and paste a magnet link.'
+      ],
+      appimage: [
+        'Install <b>mpv</b>, the video player, from your distribution.',
+        'Open a terminal in the folder with the file, and start it.<pre>chmod +x {{filename}}\n./{{filename}}</pre>',
+        'Paste a magnet link into Flowbit, or drop a <code>.torrent</code> file on its window.'
+      ]
+    },
     questionsTitle: 'Questions',
     questions: [
       ['Is it really free?', 'Yes. There’s no paid version, no ads and no account. The code is open, under the <a href="{{repo}}/blob/main/LICENSE">MIT license</a>.'],
-      ['How do I know the file is safe?', 'Every file is built on GitHub from the public code, not on someone’s computer, and has a signed proof of that. <a href="{{repo}}#good-to-know">How to check yours</a>'],
+      ['How do I know the file is safe?', 'Every file is built on GitHub from the public code, not on someone’s computer, and has a signed proof of that. <a href="#check">Check yours</a>'],
       ['What does Flowbit know about me?', 'Its developer gets nothing about you or what you download. As with any torrent app, people sharing the same torrent can see your IP address. <a href="{{repo}}/blob/main/PRIVACY.md">Every connection it makes</a>'],
       ['A torrent won’t start. Why?', 'Usually nobody is sharing it right now. Flowbit also can’t use torrents that come only from websites or browsers.'],
       ['Something doesn’t work. Where do I say so?', '<a href="{{repo}}/issues">Open an issue on GitHub</a>, in English or Arabic.']
@@ -65,7 +110,7 @@ export default {
     footCode: 'Code on GitHub',
     footPrivacy: 'Privacy',
     footChanges: 'Changes',
-    footChangesFile: 'CHANGELOG.md',
+    footRoadmap: 'Roadmap',
     footLicenses: 'Licenses'
   },
   ar: {
@@ -75,6 +120,7 @@ export default {
     navFeatures: 'المزايا',
     navDownload: 'التنزيل',
     navQuestions: 'الأسئلة الشائعة',
+    navNews: 'ما الجديد',
     other: 'English',
     otherLang: 'en',
     headline: 'ابدأ المشاهدة قبل اكتمال التنزيل',
@@ -109,7 +155,7 @@ export default {
       ['التحديث بموافقتك', 'يعرض عليك الجديد أولًا، ثم يترك القرار لك.']
     ],
     downloadTitle: 'تنزيل Flowbit',
-    downloadText: 'مجاني بجميع مزاياه. <a href="{{repo}}/releases/latest">ما الجديد في الإصدار <bdi>{{version}}</bdi>؟</a>',
+    downloadText: 'مجاني بجميع مزاياه. <a href="{{home}}changes/">ما الجديد في الإصدار <bdi>{{version}}</bdi>؟</a>',
     winNote: 'لنظامي ويندوز 10 و11 (64 بت)، ويتضمن مشغّل الفيديو.',
     winSetup: 'برنامج التثبيت',
     winSetupNote: 'الخيار الأنسب لمعظم المستخدمين، ولا يتطلب صلاحيات المسؤول.',
@@ -121,10 +167,54 @@ export default {
     debNote: 'Ubuntu، Debian، Mint، Pop!_OS',
     rpmNote: 'Fedora، openSUSE، RHEL',
     appimageNote: 'لبقية التوزيعات، ويلزم تثبيت mpv أولًا.',
+    checkTitle: 'هل ملفك أصلي؟',
+    checkText: 'اختر أي ملف من ملفات Flowbit، وستقارنه هذه الصفحة بجميع الملفات التي نشرناها. يُفحص الملف على جهازك، ولا يُرفع إلى أي مكان.',
+    checkButton: 'اختيار ملف',
+    checkDrop: 'أو أفلته هنا',
+    checkReading: 'جارٍ فحص {file}…',
+    checkReal: 'الملف أصلي. هذا {name} كما نشرناه تمامًا.',
+    checkOlder: 'الملف أصلي. هذا {name}، ويوجد إصدار أحدث: {version}.',
+    checkUnknown: 'لم ننشر هذا الملف. إذا انقطع تنزيله، فنزّله من جديد من هذه الصفحة، وإلا فلا تفتحه.',
+    checkFailed: 'تعذّر فحص الملف. حدّث الصفحة وحاول مرة أخرى.',
+    changesTitle: 'ما الجديد في Flowbit',
+    changesText: 'كل إصدار وما تغيّر فيه. <a href="{{repo}}/issues/80">ما الذي سيأتي لاحقًا؟</a>',
+    changesDescription: 'جميع إصدارات Flowbit، برنامج التورنت مفتوح المصدر لويندوز ولينكس، وما تغيّر في كل منها.',
+    headings: { Added: 'جديد', Changed: 'تغييرات', Fixed: 'إصلاحات', Security: 'الأمان' },
+    filesOf: 'ملفات الإصدار <bdi>{version}</bdi>',
+    getTitle: 'Flowbit في الطريق إليك',
+    getAgain: 'إذا لم يبدأ التنزيل، <a href="{{file}}">فنزّل الملف من هنا</a>.',
+    getCheck: 'تريد التأكد؟ <a href="{{home}}#check">تحقق من أن ملفك أصلي</a>',
+    copy: 'نسخ',
+    copied: 'نُسخ',
+    get: {
+      windows: [
+        'افتح الملف <code>{{filename}}</code> من مجلد التنزيلات.',
+        'إذا ظهر تحذير من ويندوز، فاختر <b>مزيد من المعلومات</b> ثم <b>التشغيل على أي حال</b>. لا يحمل البرنامج توقيعًا رقميًا بعد، ولذلك لا يتعرّف عليه ويندوز.',
+        'الصق رابطًا مغناطيسيًا في Flowbit، أو أفلت ملف <code>.torrent</code> في نافذته.'
+      ],
+      portable: [
+        'فُكّ ضغط <code>{{filename}}</code> في أي مجلد، ولو على ذاكرة USB.',
+        'شغّل <code>Flowbit.exe</code> من ذلك المجلد، وستبقى إعداداتك فيه.',
+        'إذا ظهر تحذير من ويندوز، فاختر <b>مزيد من المعلومات</b> ثم <b>التشغيل على أي حال</b>. لا يحمل البرنامج توقيعًا رقميًا بعد، ولذلك لا يتعرّف عليه ويندوز.'
+      ],
+      deb: [
+        'افتح الطرفية في المجلد الذي يحتوي على الملف، وثبّته بهذا الأمر. ويُثبَّت معه مشغّل الفيديو mpv.<pre>sudo apt install ./{{filename}}</pre>',
+        'افتح Flowbit من قائمة البرامج، والصق رابطًا مغناطيسيًا.'
+      ],
+      rpm: [
+        'افتح الطرفية في المجلد الذي يحتوي على الملف، وثبّته بهذا الأمر. ويُثبَّت معه مشغّل الفيديو mpv.<pre>sudo dnf install ./{{filename}}</pre>وعلى openSUSE:<pre>sudo zypper install ./{{filename}}</pre>',
+        'افتح Flowbit من قائمة البرامج، والصق رابطًا مغناطيسيًا.'
+      ],
+      appimage: [
+        'ثبّت مشغّل الفيديو <b>mpv</b> من توزيعتك.',
+        'افتح الطرفية في المجلد الذي يحتوي على الملف، وشغّله.<pre>chmod +x {{filename}}\n./{{filename}}</pre>',
+        'الصق رابطًا مغناطيسيًا في Flowbit، أو أفلت ملف <code>.torrent</code> في نافذته.'
+      ]
+    },
     questionsTitle: 'الأسئلة الشائعة',
     questions: [
       ['هل البرنامج مجاني حقًا؟', 'نعم، فلا نسخة مدفوعة ولا إعلانات ولا حساب. كما أن شفرته المصدرية متاحة للجميع <a href="{{repo}}/blob/main/LICENSE">بموجب رخصة MIT</a>.'],
-      ['كيف أتأكد من سلامة الملف؟', 'تُبنى جميع الملفات على خوادم GitHub من الشفرة المصدرية المنشورة، لا على جهاز شخصي، ويرافق كل ملف إثبات موقّع بذلك. <a href="{{repo}}/blob/main/README.ar.md#معلومات-مفيدة">كيف تتحقق من ملفك؟</a>'],
+      ['كيف أتأكد من سلامة الملف؟', 'تُبنى جميع الملفات على خوادم GitHub من الشفرة المصدرية المنشورة، لا على جهاز شخصي، ويرافق كل ملف إثبات موقّع بذلك. <a href="#check">تحقق من ملفك</a>'],
       ['ما المعلومات التي يجمعها Flowbit عني؟', 'لا تصل إلى المطوّر أي معلومات عنك أو عمّا تنزّله. لكن عنوانك على الإنترنت (<bdi>IP</bdi>) يظهر لمن يشاركون التورنت نفسه، وهذا حال جميع برامج التورنت. <a href="{{repo}}/blob/main/PRIVACY.md">تفاصيل اتصالات البرنامج (بالإنجليزية)</a>'],
       ['لماذا لا يبدأ التنزيل؟', 'غالبًا لا أحد يشارك هذا التورنت حاليًا. كما أن Flowbit لا يدعم التورنت الذي يعتمد على مواقع الويب أو المتصفحات وحدها مصدرًا للتنزيل.'],
       ['كيف أبلّغ عن مشكلة؟', '<a href="{{repo}}/issues">أرسل بلاغًا عبر GitHub</a> بالعربية أو الإنجليزية.']
@@ -133,7 +223,7 @@ export default {
     footCode: 'الشفرة المصدرية على GitHub',
     footPrivacy: 'الخصوصية',
     footChanges: 'سجل التغييرات',
-    footChangesFile: 'CHANGELOG.ar.md',
+    footRoadmap: 'Roadmap',
     footLicenses: 'الرخص'
   }
 }

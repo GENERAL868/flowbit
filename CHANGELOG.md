@@ -80,7 +80,7 @@ All notable changes to Flowbit. Versions follow [Semantic Versioning](https://se
 - All of Flowbit's own safety changes to the engine were gone through again on the new version. New
   tests attack Flowbit in the two ways that 0.3.0 fixed, over a real connection.
 
-## [0.3.0] - 2026-12-26
+## [0.3.0] - 2026-12-25
 
 ### Added
 

@@ -1,0 +1,15 @@
+name: Question · سؤال
+description: You'd like to know how something works · تريد أن تعرف كيف يعمل شيء ما
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [questions on the website](https://general868.github.io/flowbit/#questions) may have the answer already.
+        قد تجد الجواب في [الأسئلة الشائعة](https://general868.github.io/flowbit/ar/#questions). واكتب بالعربية أو الإنجليزية.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question · سؤالك
+    validations:
+      required: true

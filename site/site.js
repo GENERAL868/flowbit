@@ -1,7 +1,82 @@
 'use strict'
 
-// The first button fits the visitor's system. Without JavaScript it's the Windows installer.
+// How far down the page you are, as a torrent's pieces
 {
+  const strip = document.getElementById('strip')
+  const pieces = Array.from({ length: 24 }, () => strip.appendChild(document.createElement('i')))
+  const draw = () => {
+    const way = document.documentElement.scrollHeight - innerHeight
+    const now = way > 0 ? Math.min(23, Math.round(scrollY / way * 23)) : -1
+    pieces.forEach((el, i) => { el.className = scrollY > 0 && i <= now ? (i === now ? 'now' : 'got') : '' })
+  }
+  addEventListener('scroll', draw, { passive: true })
+  addEventListener('resize', draw)
+  draw()
+}
+
+// Commands get a button that copies them
+for (const pre of document.querySelectorAll('ol[data-copy] pre')) {
+  const { copy, copied } = pre.closest('ol').dataset
+  const box = document.createElement('div')
+  const button = document.createElement('button')
+  box.className = 'command'
+  button.type = 'button'
+  button.textContent = copy
+  button.addEventListener('click', async () => {
+    await navigator.clipboard.writeText(pre.textContent)
+    button.textContent = copied
+    setTimeout(() => { button.textContent = copy }, 2000)
+  })
+  pre.replaceWith(box)
+  box.append(pre, button)
+}
+
+// Compares a file with every file ever published. It's read here and never sent anywhere.
+if (document.getElementById('drop')) {
+  const drop = document.getElementById('drop')
+  const input = document.getElementById('file')
+  const verdict = document.getElementById('verdict')
+  const say = (result, words = {}) => {
+    verdict.className = result
+    // Names in Latin letters keep their own direction inside an Arabic sentence
+    verdict.replaceChildren(...drop.dataset[result].split(/\{(\w+)\}/).map((part, i) => {
+      if (i % 2 === 0) return part
+      const name = document.createElement('bdi')
+      name.textContent = words[part]
+      return name
+    }))
+  }
+  let turn = 0
+  const check = async (file) => {
+    if (!file) return
+    const mine = ++turn
+    say('reading', { file: file.name })
+    try {
+      const known = await (await fetch(drop.dataset.files)).json()
+      if (!known.length) throw new Error('no list of files')
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))
+      const sha256 = Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('')
+      if (mine !== turn) return
+      const match = known.find((one) => one.sha256 === sha256)
+      if (!match) say('unknown')
+      else say(match.version === known[0].version ? 'real' : 'older', { name: match.name, version: known[0].version })
+    } catch {
+      if (mine === turn) say('failed')
+    }
+  }
+  input.addEventListener('change', () => { check(input.files[0]); input.value = '' })
+  // A file dropped next to the box would open or download otherwise
+  addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.toggle('over', drop.contains(e.target)) })
+  addEventListener('dragleave', () => drop.classList.remove('over'))
+  addEventListener('drop', (e) => {
+    e.preventDefault()
+    drop.classList.remove('over')
+    if (drop.contains(e.target)) check(e.dataTransfer.files[0])
+  })
+}
+
+// The first button fits the visitor's system. Without JavaScript it's the Windows installer.
+if (document.getElementById('get')) {
   const get = document.getElementById('get')
   const say = (text, href) => { get.lastElementChild.textContent = text; get.href = href }
   const ua = navigator.userAgent
@@ -15,7 +90,7 @@
 
 // Animations follow the visitor's system setting, and the button changes that for this visit
 const motion = { on: !matchMedia('(prefers-reduced-motion: reduce)').matches, changed: () => {} }
-{
+if (document.getElementById('motion')) {
   const button = document.getElementById('motion')
   const source = document.querySelector('#demo source')
   const show = () => {
@@ -28,7 +103,7 @@ const motion = { on: !matchMedia('(prefers-reduced-motion: reduce)').matches, ch
 }
 
 // How streaming works: pieces right after the playhead come first, others in between
-{
+if (document.getElementById('grid')) {
   const COUNT = 96
   const AHEAD = 9
   const grid = document.getElementById('grid')

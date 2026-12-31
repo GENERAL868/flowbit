@@ -7,3 +7,4 @@ src-tauri/resources/mpv/mpv.exe
 
 # The built website
 site/dist/
+releases.json

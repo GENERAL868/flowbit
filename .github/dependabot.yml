@@ -43,7 +43,7 @@ updates:
       interval: monthly
     cooldown:
       default-days: 7
-    labels: [dependencies, ci]
+    labels: [dependencies, 'area: ci']
     groups:
       actions:
         patterns: ['*']
