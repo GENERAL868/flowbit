@@ -1343,10 +1343,7 @@ mod tests {
         assert_eq!(shown(&engine), [(500, 20), (0, 0)]);
 
         // Numbers from the window can be anything
-        engine
-            .set_torrent_limits(first, u32::MAX, 0)
-            .await
-            .unwrap();
+        engine.set_torrent_limits(first, u32::MAX, 0).await.unwrap();
         assert_eq!(shown(&engine), [(MAX_LIMIT, 0), (0, 0)]);
         assert!(engine.set_torrent_limits(99, 1, 1).await.is_err());
     }

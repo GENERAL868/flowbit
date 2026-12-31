@@ -652,7 +652,7 @@ async fn save_torrent_file(
 #[tauri::command]
 async fn set_prefs(app: AppHandle, state: State<'_, AppState>, prefs: Prefs) -> CmdResult<Prefs> {
     let old = state.prefs();
-    let prefs = prefs.from_window(&old);
+    let prefs = prefs.sent_by_window(&old);
     prefs.save(&state.data_dir).map_err(err)?;
     *state.prefs.lock().unwrap() = prefs.clone();
     if old.download_limit != prefs.download_limit || old.upload_limit != prefs.upload_limit {

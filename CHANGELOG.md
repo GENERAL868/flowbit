@@ -2,7 +2,7 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
-## [0.3.4] - 2026-12-30
+## [0.3.4] - 2026-12-31
 
 ### Added
 

@@ -32,7 +32,12 @@ mod tests {
         assert!(chosen.check("").is_err());
         let path = chosen.add(Path::new("D:/films/a.mkv"));
         assert!(chosen.check(&path).is_ok());
-        for other in ["D:/films", "D:/films/", "D:/films/a.mkv/..", "D:/films/b.mkv"] {
+        for other in [
+            "D:/films",
+            "D:/films/",
+            "D:/films/a.mkv/..",
+            "D:/films/b.mkv",
+        ] {
             assert!(chosen.check(other).is_err(), "{other}");
         }
     }

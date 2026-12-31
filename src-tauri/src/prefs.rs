@@ -123,7 +123,7 @@ impl Prefs {
 
     /// Preferences as the window sends them. The download folder isn't taken from there: it
     /// only changes in its own dialog, so nothing in the window can have files saved elsewhere.
-    pub fn from_window(self, now: &Self) -> Self {
+    pub fn sent_by_window(self, now: &Self) -> Self {
         Self {
             download_dir: now.download_dir.clone(),
             ..self.within_bounds()
@@ -214,7 +214,7 @@ mod tests {
             upload_limit: 50,
             ..now.clone()
         };
-        let prefs = sent.from_window(&now);
+        let prefs = sent.sent_by_window(&now);
         assert_eq!(prefs.download_dir, "D:/Mine");
         assert_eq!((prefs.connections, prefs.upload_limit), (500, 50));
     }
