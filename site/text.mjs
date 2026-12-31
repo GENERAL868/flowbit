@@ -223,7 +223,7 @@ export default {
     footCode: 'الشفرة المصدرية على GitHub',
     footPrivacy: 'الخصوصية',
     footChanges: 'سجل التغييرات',
-    footRoadmap: 'خارطة الطريق',
+    footRoadmap: 'Roadmap',
     footLicenses: 'الرخص'
   }
 }

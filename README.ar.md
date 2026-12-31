@@ -35,7 +35,7 @@
   <a href="https://general868.github.io/flowbit/ar/"><b>الموقع</b></a> ·
   <a href="#التنزيل">التنزيل</a> ·
   <a href="https://general868.github.io/flowbit/ar/changes/">ما الجديد</a> ·
-  <a href="https://github.com/GENERAL868/flowbit/issues/80">خارطة الطريق</a> ·
+  <a href="https://github.com/GENERAL868/flowbit/issues/80">Roadmap</a> ·
   <a href="#الأسئلة-الشائعة">الأسئلة الشائعة</a> ·
   <a href="README.md">English</a>
 </p>
@@ -144,7 +144,7 @@
 - [دليل المساهمة](CONTRIBUTING.md) و[قواعد السلوك](CODE_OF_CONDUCT.md)
 - [بناء البرنامج من الشفرة المصدرية وتنظيم المشروع](docs/DEVELOPMENT.md)
 - [سياسة الأمان](SECURITY.md)
-- [خارطة الطريق](https://github.com/GENERAL868/flowbit/issues/80) و[سجل التغييرات](CHANGELOG.ar.md)
+- [سجل التغييرات](CHANGELOG.ar.md) و[Roadmap](https://github.com/GENERAL868/flowbit/issues/80)
 
 ## الرخصة
 

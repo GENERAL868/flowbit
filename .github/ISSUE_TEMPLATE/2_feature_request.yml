@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Have a look at the [roadmap](https://github.com/GENERAL868/flowbit/issues/80) first: it may be planned already.
-        اطّلع أولًا على [خارطة الطريق](https://github.com/GENERAL868/flowbit/issues/80)، فقد تكون فكرتك فيها. واكتب بالعربية أو الإنجليزية.
+        اطّلع أولًا على [Roadmap](https://github.com/GENERAL868/flowbit/issues/80)، فقد تكون فكرتك فيه. واكتب بالعربية أو الإنجليزية.
   - type: textarea
     id: problem
     attributes:
