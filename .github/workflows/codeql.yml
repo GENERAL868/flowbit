@@ -41,6 +41,7 @@ jobs:
             paths-ignore:
               - src-tauri/patches/librqbit/webui
               - src-tauri/patches/librqbit/examples
+              - src-tauri/patches/librqbit-upnp/examples
 
       - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:

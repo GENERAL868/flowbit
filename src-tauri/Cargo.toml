@@ -1,6 +1,6 @@
 [package]
 name = "flowbit"
-version = "0.3.4"
+version = "0.3.5"
 description = "Streaming torrent client"
 authors = ["Flowbit contributors"]
 license = "MIT"
@@ -50,6 +50,8 @@ windows = "=0.62.2"
 # librqbit 9.1.0 with Flowbit's changes, listed in patches/librqbit/PATCHES.md
 [patch.crates-io]
 librqbit = { path = "patches/librqbit" }
+librqbit-tracker-comms = { path = "patches/librqbit-tracker-comms" }
+librqbit-upnp = { path = "patches/librqbit-upnp" }
 
 [profile.release]
 codegen-units = 1

@@ -21,6 +21,9 @@ Changes from the published crate, each marked "Flowbit patch" in the code:
 | `src/torrent_state/live/mod.rs`, `src/torrent_state/initializing.rs` | Call `on_file_completed()` when a file's last piece is verified, and at startup for files that are already complete. Both places had a comment saying files are reopened read-only, but no code did it. |
 | `src/torrent_state/live/mod.rs` | `max_request_window` above 128 is only used with a peer once its extended handshake says it accepts that many. Peers drop the requests beyond what they accept. |
 | `src/limits.rs`, `src/torrent_state/mod.rs`, `src/torrent_state/live/mod.rs`, `src/session.rs`, `src/session_persistence/*.rs` | A torrent's own speed limits can be changed at any time with `Session::set_torrent_limits()`, stay when it's paused, and are saved with it. Limits under 16 KB/s slow a torrent down instead of failing, and a new limit also counts for those already waiting for the old one. |
+| `src/session.rs` | At most 200 of a torrent's trackers are used (`MAX_TRACKERS`). |
+| `../librqbit-tracker-comms` | librqbit-tracker-comms 9.1.0, with limits on what trackers send: 512 KB for an HTTP answer, once unpacked, and 60 s to give it. No tracker is asked more than once a minute. |
+| `../librqbit-upnp` | librqbit-upnp 9.1.0, with limits on what routers send: 256 KB for an answer and 10 s to give it, 16 descriptions at once, and 64 addresses to ask for a port. |
 
 Moving to a new version: merge it with the old published version as the common ancestor (`git merge`),
 then go through this list. Dropped with 9.1.0, which has them too: the checks behind rqbit #674 and
