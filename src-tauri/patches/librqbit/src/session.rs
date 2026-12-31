@@ -520,6 +520,10 @@ impl Default for SessionOptions {
     }
 }
 
+/// Flowbit patch: how many of a torrent's trackers are used.
+/// The long public lists people add to torrents have about 100.
+const MAX_TRACKERS: usize = 200;
+
 fn torrent_file_from_info_bytes(info_bytes: &[u8], trackers: &[url::Url]) -> anyhow::Result<Bytes> {
     #[derive(Serialize)]
     struct Tmp<'a> {
@@ -1602,6 +1606,9 @@ impl Session {
             );
             trackers.truncate(1);
         } else if !self.disable_trackers {
+            // Flowbit patch: a torrent that names a server thousands of times would make
+            // everyone who opens it flood that server
+            trackers.truncate(MAX_TRACKERS);
             trackers.extend(self.trackers.iter().cloned());
         }
 

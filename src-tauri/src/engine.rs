@@ -645,16 +645,20 @@ impl Drop for TestDir {
 impl Engine {
     /// An engine that doesn't touch the network: no DHT, trackers or incoming peers
     pub async fn offline(download_dir: &Path) -> Self {
-        Self::for_tests(download_dir, None).await
+        Self::for_tests(download_dir, None, false).await
     }
 
-    async fn for_tests(download_dir: &Path, listen: Option<ListenerOptions>) -> Self {
+    async fn for_tests(
+        download_dir: &Path,
+        listen: Option<ListenerOptions>,
+        trackers: bool,
+    ) -> Self {
         let session = Session::new_with_opts(
             download_dir.to_owned(),
             SessionOptions {
                 dht: None,
                 listen,
-                disable_trackers: true,
+                disable_trackers: !trackers,
                 disable_local_service_discovery: true,
                 ..Default::default()
             },
@@ -764,7 +768,7 @@ mod tests {
             max_pending_incoming_handshake_checks: PLACES,
             ..Default::default()
         };
-        let engine = Engine::for_tests(&dir.0, Some(listen)).await;
+        let engine = Engine::for_tests(&dir.0, Some(listen), false).await;
         let file = dir.0.join("shared.mkv");
         std::fs::write(&file, "shared").unwrap();
         let id = engine.share_quietly(&file).await;
@@ -879,6 +883,66 @@ mod tests {
         };
         let asked = tokio::time::timeout(PATIENCE, answers).await.unwrap();
         assert_eq!(asked, 8);
+    }
+
+    /// This computer's address in its network: trackers on 127.0.0.1 are refused
+    async fn own_address() -> std::net::IpAddr {
+        let socket = tokio::net::UdpSocket::bind("0.0.0.0:0").await.unwrap();
+        socket.connect("192.0.2.1:9").await.unwrap(); // sends nothing
+        socket.local_addr().unwrap().ip()
+    }
+
+    /// Opens a magnet link with these trackers
+    fn open_with_trackers(engine: &Arc<Engine>, trackers: impl Iterator<Item = String>) {
+        let mut magnet = format!("magnet:?xt=urn:btih:{}", "c".repeat(40));
+        for tracker in trackers {
+            magnet += &format!("&tr={tracker}");
+        }
+        let engine = engine.clone();
+        tokio::spawn(async move {
+            let opts = AddTorrentOptions::default();
+            engine.add_with(AddTorrent::from_url(magnet), opts).await
+        });
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_endless_answer_from_a_tracker_is_cut_off() {
+        const MB: usize = 1024 * 1024;
+        let dir = TestDir::new("endless");
+        let engine = Arc::new(Engine::for_tests(&dir.0, None, true).await);
+        let listener = TcpListener::bind((own_address().await, 0)).await.unwrap();
+        let tracker = format!("http://{}/announce", listener.local_addr().unwrap());
+        open_with_trackers(&engine, [tracker].into_iter());
+        let answer = async {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            socket.read_exact(&mut [0; 100]).await.unwrap();
+            socket.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+            let mut sent = 0;
+            while sent < 200 * MB && socket.write_all(&[b'x'; 65536]).await.is_ok() {
+                sent += 65536;
+            }
+            sent
+        };
+        // What the system keeps on its way counts as sent too
+        let sent = tokio::time::timeout(PATIENCE, answer).await.unwrap();
+        assert!(sent < 50 * MB, "it took {} MB", sent / MB);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_torrent_cant_flood_a_server() {
+        let dir = TestDir::new("flood");
+        let engine = Arc::new(Engine::for_tests(&dir.0, None, true).await);
+        let server = tokio::net::UdpSocket::bind((own_address().await, 0));
+        let server = server.await.unwrap();
+        let addr = server.local_addr().unwrap();
+        open_with_trackers(&engine, (0..2000).map(|i| format!("udp://{addr}/{i}")));
+        let mut packets = 0;
+        // Until nothing comes for a while
+        let quiet = Duration::from_secs(3);
+        while let Ok(Ok(_)) = tokio::time::timeout(quiet, server.recv_from(&mut [0; 64])).await {
+            packets += 1;
+        }
+        assert!((1..=200).contains(&packets), "{packets} packets");
     }
 
     // Before 0.3.0 this closed the app too
@@ -1220,7 +1284,7 @@ mod tests {
             listen_addr: (Ipv4Addr::LOCALHOST, 0).into(),
             ..Default::default()
         };
-        let engine = Engine::for_tests(&dir.0, Some(listen)).await;
+        let engine = Engine::for_tests(&dir.0, Some(listen), false).await;
         let file = dir.0.join("shared.mkv");
         let data: Vec<u8> = (0..kb * 1024).map(|i| (i / 1000) as u8).collect();
         std::fs::write(&file, data).unwrap();

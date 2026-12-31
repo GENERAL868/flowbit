@@ -735,6 +735,8 @@ pub fn run() {
         .setup(|app| {
             let data_dir = data_dir(app.handle());
             std::fs::create_dir_all(&data_dir).ok();
+            #[cfg(unix)]
+            keep_private(&data_dir);
             let returning = data_dir.join("prefs.json").exists();
             let (updates, started) = Updates::load(
                 &data_dir,
@@ -884,6 +886,14 @@ fn data_dir(app: &AppHandle) -> PathBuf {
     app.path()
         .app_local_data_dir()
         .unwrap_or_else(|_| PathBuf::from("Flowbit"))
+}
+
+/// Only this account can open the data folder: it has the list of torrents, and the
+/// streaming server's secret. On Windows the profile folder is private already.
+#[cfg(unix)]
+fn keep_private(dir: &std::path::Path) {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).ok();
 }
 
 /// Shows the window, creating it if it was closed to the tray

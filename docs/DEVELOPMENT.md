@@ -35,7 +35,7 @@ src-tauri/resources/   mpv's config, .torrent file icon (and mpv.exe, see below)
 src-tauri/installer-hooks.nsh   what uninstalling on Windows cleans up
 src-tauri/tauri.linux.conf.json   Linux packages: deb, rpm, AppImage
 src-tauri/fuzz/         fuzz targets for everything that reads input from outside
-src-tauri/patches/     librqbit 9.1.0 with Windows fixes (see patches/librqbit/PATCHES.md)
+src-tauri/patches/     librqbit 9.1.0 and two of its libraries, with fixes (see patches/librqbit/PATCHES.md)
 ```
 
 ## Building

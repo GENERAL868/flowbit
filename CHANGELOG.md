@@ -2,6 +2,17 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.5] - 2026-12-31
+
+### Security
+
+- **Answers from trackers have limits.** A magnet link or torrent could name a tracker whose answer
+  filled the memory, or one that made Flowbit ask it again without pause. We recommend that everyone
+  updates.
+- At most 200 of a torrent's trackers are used, so a torrent can't make Flowbit flood a server.
+- Answers from routers in the local network have limits too.
+- On Linux, other accounts on the computer can no longer open Flowbit's data folder.
+
 ## [0.3.4] - 2026-12-31
 
 ### Added
@@ -244,6 +255,7 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.3.5]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.5
 [0.3.4]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.4
 [0.3.3]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.3
 [0.3.2]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.2
