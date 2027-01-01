@@ -1199,12 +1199,12 @@ async fn watch_torrents(app: AppHandle) {
         }
         trouble.check(&app, &engine, &torrents);
         // First until it's downloaded, or removed
-        let first = state.prefs().first_torrent;
-        let waits = |t: &TorrentView| t.info_hash == first && !(t.finished && t.has_metadata);
-        if !first.is_empty() && !torrents.iter().any(waits) {
+        let hash = state.prefs().first_torrent;
+        let waits = |t: &TorrentView| t.info_hash == hash && !(t.finished && t.has_metadata);
+        if !hash.is_empty() && !torrents.iter().any(waits) {
             state.put_first(String::new()).ok();
         }
-        engine.make_room(&first, &torrents);
+        engine.make_room(&hash, &torrents);
         for t in &torrents {
             notices.observe(&t.info_hash, t.state, t.finished);
             if t.state == "live" && stops_when_done(&state, &prefs, t) {

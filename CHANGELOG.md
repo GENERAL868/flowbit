@@ -15,7 +15,8 @@ All notable changes to Flowbit. Versions follow [Semantic Versioning](https://se
 - Everything Flowbit connects to was gone through again. The privacy policy now also names the two
   computers it joins the DHT through, and says that people sharing a torrent tell each other who else
   does.
-- Updated libraries: `tokio` and `libc`.
+- `zbus`, which connects Flowbit to the desktop on Linux, is updated because of a known vulnerability
+  (RUSTSEC-2026-0752). `tokio` and other libraries are updated too.
 
 ## [0.3.5] - 2026-12-31
 
