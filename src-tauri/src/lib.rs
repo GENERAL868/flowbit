@@ -5,6 +5,7 @@ mod drop;
 mod engine;
 mod errors;
 mod fetch;
+mod first;
 #[cfg(windows)]
 mod handlers;
 #[cfg(target_os = "linux")]
@@ -91,6 +92,15 @@ impl AppState {
         self.prefs.lock().unwrap().clone()
     }
 
+    /// Which torrent the others make room for, by info hash. Empty for none.
+    fn put_first(&self, info_hash: String) -> anyhow::Result<()> {
+        let mut prefs = self.prefs();
+        prefs.first_torrent = info_hash;
+        prefs.save(&self.data_dir)?;
+        *self.prefs.lock().unwrap() = prefs;
+        Ok(())
+    }
+
     fn lang(&self) -> &'static str {
         i18n::language(&self.prefs.lock().unwrap().language)
     }
@@ -163,7 +173,9 @@ struct Snapshot {
 async fn snapshot(state: State<'_, AppState>, updates: State<'_, Updates>) -> CmdResult<Snapshot> {
     let engine = state.engine().await?;
     let mut torrents = engine.list();
+    let first = state.prefs().first_torrent;
     for t in &mut torrents {
+        t.first = t.info_hash == first;
         t.has_poster = posters::path(&state.data_dir, &t.info_hash).exists();
     }
     let down_speed = torrents.iter().map(|t| t.down_speed).sum();
@@ -421,6 +433,19 @@ async fn set_torrent_limits(
         .set_torrent_limits(id, download, upload)
         .await
         .map_err(err)
+}
+
+/// Puts a torrent first: the others make room for it until it's downloaded. Without an id,
+/// no torrent goes first.
+#[tauri::command]
+async fn set_first(state: State<'_, AppState>, id: Option<usize>) -> CmdResult<()> {
+    let engine = state.engine().await?;
+    let info_hash = match id {
+        Some(id) => engine.handle(id).map_err(err)?.info_hash().as_string(),
+        None => String::new(),
+    };
+    engine.make_room(&info_hash, &engine.list());
+    state.put_first(info_hash).map_err(err)
 }
 
 /// Streams a file in mpv. Without a file index, plays the torrent's largest media
@@ -821,6 +846,7 @@ pub fn run() {
             remove,
             set_files,
             set_torrent_limits,
+            set_first,
             play,
             open_file,
             show_in_folder,
@@ -1172,6 +1198,13 @@ async fn watch_torrents(app: AppHandle) {
             trouble.fine = notices.restored.clone();
         }
         trouble.check(&app, &engine, &torrents);
+        // First until it's downloaded, or removed
+        let hash = state.prefs().first_torrent;
+        let waits = |t: &TorrentView| t.info_hash == hash && !(t.finished && t.has_metadata);
+        if !hash.is_empty() && !torrents.iter().any(waits) {
+            state.put_first(String::new()).ok();
+        }
+        engine.make_room(&hash, &torrents);
         for t in &torrents {
             notices.observe(&t.info_hash, t.state, t.finished);
             if t.state == "live" && stops_when_done(&state, &prefs, t) {

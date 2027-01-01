@@ -31,6 +31,8 @@ pub struct Prefs {
     /// 0 picks a free port at random
     pub listen_port: u16,
     pub trackers: Vec<String>,
+    /// Info hash of the torrent the others make room for, or empty
+    pub first_torrent: String,
     /// Whether the window already asked to open magnet links and .torrent files
     pub handlers_set_up: bool,
     /// "system", "en" or "ar"
@@ -77,6 +79,7 @@ impl Default for Prefs {
             audio_languages: String::new(),
             listen_port: 0,
             trackers: Vec::new(),
+            first_torrent: String::new(),
             handlers_set_up: false,
             language: "system".into(),
             sub_engine: "google".into(),
@@ -123,9 +126,11 @@ impl Prefs {
 
     /// Preferences as the window sends them. The download folder isn't taken from there: it
     /// only changes in its own dialog, so nothing in the window can have files saved elsewhere.
+    /// Which torrent goes first has its own command too.
     pub fn sent_by_window(self, now: &Self) -> Self {
         Self {
             download_dir: now.download_dir.clone(),
+            first_torrent: now.first_torrent.clone(),
             ..self.within_bounds()
         }
     }
@@ -206,16 +211,19 @@ mod tests {
     fn the_window_cant_move_the_download_folder() {
         let now = Prefs {
             download_dir: "D:/Mine".into(),
+            first_torrent: "abc".into(),
             ..Prefs::default()
         };
         let sent = Prefs {
             download_dir: "C:/Windows".into(),
+            first_torrent: String::new(),
             connections: 9999,
             upload_limit: 50,
             ..now.clone()
         };
         let prefs = sent.sent_by_window(&now);
         assert_eq!(prefs.download_dir, "D:/Mine");
+        assert_eq!(prefs.first_torrent, "abc");
         assert_eq!((prefs.connections, prefs.upload_limit), (500, 50));
     }
 

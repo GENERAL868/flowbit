@@ -5,6 +5,7 @@ use serde::Deserialize;
 use serde::Serialize;
 use std::num::NonZeroU32;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::Notify;
 
 use librqbit_core::constants::CHUNK_SIZE;
@@ -62,7 +63,6 @@ impl Limit {
     }
 
     fn set(&self, limit: Option<NonZeroU32>) {
-        use std::sync::atomic::Ordering;
         let new = Self::new_inner(limit);
         self.limiter.swap(new);
         self.current_bps
@@ -71,7 +71,6 @@ impl Limit {
     }
 
     fn get(&self) -> Option<NonZeroU32> {
-        use std::sync::atomic::Ordering;
         NonZeroU32::new(self.current_bps.load(Ordering::Relaxed))
     }
 }
@@ -127,6 +126,71 @@ impl Limits {
     }
 }
 
+// Flowbit patch: one torrent goes first, and the others make room for it
+/// A limit that all torrents but one share for downloading. It comes on top of their own
+/// limits and the session's.
+pub struct Room {
+    first: AtomicUsize,
+    others: Limit,
+}
+
+const NOBODY: usize = usize::MAX;
+
+impl Default for Room {
+    fn default() -> Self {
+        Self {
+            first: AtomicUsize::new(NOBODY),
+            others: Limit::new(None),
+        }
+    }
+}
+
+impl Room {
+    /// Which torrent goes first, by id, and how much the others may download together
+    pub fn set(&self, first: Option<usize>, others: Option<NonZeroU32>) {
+        self.first
+            .store(first.unwrap_or(NOBODY), Ordering::Relaxed);
+        let others = others.filter(|_| first.is_some());
+        if others == self.others.get() {
+            // Those who wait look again: what they wait for may be watched by now
+            self.others.changed.notify_waiters();
+        } else {
+            self.others.set(others);
+        }
+    }
+
+    /// Whether a torrent has to leave room for another one
+    pub fn is_made_by(&self, id: usize) -> bool {
+        self.others.get().is_some() && self.first.load(Ordering::Relaxed) != id
+    }
+
+    /// Waits until a torrent may ask for more. What's being watched never waits.
+    pub(crate) async fn prepare_for_download(
+        &self,
+        id: usize,
+        is_watched: impl Fn() -> bool,
+        len: NonZeroU32,
+    ) -> crate::Result<()> {
+        loop {
+            // Before looking, so a change in between isn't missed
+            let changed = self.others.changed.notified();
+            if !self.is_made_by(id) || is_watched() {
+                return Ok(());
+            }
+            let Some(limiter) = self.others.limiter.load_full() else {
+                return Ok(());
+            };
+            tokio::select! {
+                res = limiter.until_n_ready(len) => {
+                    res?;
+                    return Ok(());
+                }
+                () = changed => {}
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::{Duration, Instant};
@@ -152,6 +216,39 @@ mod tests {
         let took = start.elapsed();
         assert!(took >= Duration::from_millis(1900), "{took:?}");
         assert!(took < Duration::from_secs(4), "{took:?}");
+    }
+
+    #[tokio::test]
+    async fn the_first_and_what_is_watched_never_wait() {
+        let room = Arc::new(Room::default());
+        let soon = |id: usize, watched: bool| {
+            let room = room.clone();
+            async move {
+                let wait = room.prepare_for_download(id, move || watched, CHUNK);
+                let wait = tokio::time::timeout(Duration::from_millis(200), wait);
+                wait.await.is_ok()
+            }
+        };
+        // Nobody is first
+        assert!(soon(1, false).await && soon(1, false).await);
+        // One byte a second for the others, after one chunk
+        room.set(Some(7), NonZeroU32::new(1));
+        assert!(soon(1, false).await);
+        assert!(!soon(1, false).await && !soon(2, false).await);
+        assert!(soon(7, false).await && soon(7, false).await);
+        assert!(soon(1, true).await && soon(1, true).await);
+        assert!(room.is_made_by(1) && !room.is_made_by(7));
+        // Those who wait go on as soon as nobody is first anymore
+        let waiting = {
+            let room = room.clone();
+            tokio::spawn(async move { room.prepare_for_download(1, || false, CHUNK).await })
+        };
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(!waiting.is_finished());
+        room.set(None, NonZeroU32::new(1));
+        let done = tokio::time::timeout(Duration::from_secs(5), waiting).await;
+        done.unwrap().unwrap().unwrap();
+        assert!(!room.is_made_by(1));
     }
 
     #[tokio::test]

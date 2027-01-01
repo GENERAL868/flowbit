@@ -2,6 +2,22 @@
 
 All notable changes to Flowbit. Versions follow [Semantic Versioning](https://semver.org).
 
+## [0.3.6] - 2027-01-01
+
+### Added
+
+- **One torrent first.** In a torrent's menu, "Download this one first" has the others make room for
+  it until it's downloaded. They still get the speed it doesn't use, and what you're watching isn't
+  held back.
+
+### Security
+
+- Everything Flowbit connects to was gone through again. The privacy policy now also names the two
+  computers it joins the DHT through, and says that people sharing a torrent tell each other who else
+  does.
+- `zbus`, which connects Flowbit to the desktop on Linux, is updated because of a known vulnerability
+  (RUSTSEC-2026-0752). `tokio` and other libraries are updated too.
+
 ## [0.3.5] - 2026-12-31
 
 ### Security
@@ -255,6 +271,7 @@ First public release.
 - Programs and scripts from torrents are revealed, not run; other downloads get the Mark of the Web
 - The window can only navigate inside the app and only listen to events
 
+[0.3.6]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.6
 [0.3.5]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.5
 [0.3.4]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.4
 [0.3.3]: https://github.com/GENERAL868/flowbit/releases/tag/v0.3.3

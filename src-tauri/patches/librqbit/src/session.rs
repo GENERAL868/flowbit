@@ -22,7 +22,7 @@ use crate::{
     create_torrent_file::CreateTorrentResult,
     dht_utils::{ReadMetainfoResult, read_metainfo_from_peer_receiver},
     ip_ranges::IpRanges,
-    limits::{Limits, LimitsConfig},
+    limits::{Limits, LimitsConfig, Room},
     listen::{Accept, ListenerOptions},
     merge_streams::merge_streams,
     peer_connection::PeerConnectionOptions,
@@ -139,6 +139,8 @@ pub struct Session {
     // Limits and throttling
     pub(crate) concurrent_initialize_semaphore: Arc<tokio::sync::Semaphore>,
     pub ratelimits: Limits,
+    // Flowbit patch
+    pub room: Room,
 
     pub blocklist: IpRanges,
     pub allowlist: Option<IpRanges>,
@@ -815,6 +817,7 @@ impl Session {
                 )),
                 udp_tracker_client,
                 ratelimits: Limits::new(opts.ratelimits),
+                room: Room::default(),
                 ipv4_only: opts.ipv4_only,
                 trackers: opts.trackers,
                 disable_trackers: opts.disable_trackers,
