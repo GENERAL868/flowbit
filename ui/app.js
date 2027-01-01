@@ -57,6 +57,7 @@ const ICONS = {
   chevronDown: '<path d="M6 9l6 6 6-6"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   folderPlus: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/>',
+  first: '<path d="M5 4h14M12 20V9M6 14l6-6 6 6"/>',
   sliders: '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>',
   link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 20a6.5 6.5 0 0 0-2.5-5.1"/>',
@@ -402,6 +403,7 @@ function renderTorrent (t) {
     if (active && !t.finished && t.etaSecs != null) meta.push(esc(eta(t.etaSecs)))
     const limits = limitText(t.downloadLimit, t.uploadLimit)
     if (limits) meta.push(tt('meta.limit', { limit: '\u0001' }).replace('\u0001', num(limits)))
+    if (t.makesRoom) meta.push(tt('meta.room'))
     if (t.missingBytes) meta.push(`<span class="no-space">${withSize('meta.noSpace', t.missingBytes)}</span>`)
   }
 
@@ -434,6 +436,7 @@ function renderTorrent (t) {
         <button type="button" data-action="show-folder" data-id="${t.id}">${icon('folder')}${tt('menu.showFolder')}</button>
         <button type="button" data-action="copy-magnet" data-id="${t.id}">${icon('link')}${tt('menu.copyMagnet')}</button>
         <button type="button" data-action="save-torrent" data-id="${t.id}"${t.hasMetadata ? '' : ' disabled'}>${icon('save')}${tt('menu.saveTorrent')}</button>
+        ${t.finished ? '' : `<button type="button" data-action="first" data-id="${t.id}">${icon('first')}${tt(t.first ? 'menu.notFirst' : 'menu.first')}</button>`}
         <button type="button" data-action="limits" data-id="${t.id}">${icon('sliders')}${tt('menu.limits')}</button>
         <hr>
         <button type="button" data-action="remove" data-id="${t.id}">${icon('x')}${tt('menu.removeList')}</button>
@@ -450,7 +453,7 @@ function renderTorrent (t) {
       <input type="checkbox" class="checkbox" data-action="select-torrent" data-id="${t.id}" aria-label="${tt('bulk.selectOne', { name })}"${state.selected.has(t.id) ? ' checked' : ''}>
       <div class="poster${posterClass(t.infoHash)}" aria-hidden="true">${initial}</div>
       <div class="torrent-info">
-        <div class="torrent-name"><span class="name ellipsis" title="${esc(name)}">${esc(name)}</span><span class="chip ${st.cls}">${tt(st.key)}</span></div>
+        <div class="torrent-name"><span class="name ellipsis" title="${esc(name)}">${esc(name)}</span><span class="chip ${st.cls}">${tt(st.key)}</span>${t.first ? `<span class="chip" title="${tt('first.text')}">${icon('first', 14)}${tt('meta.first')}</span>` : ''}</div>
         ${t.error ? '' : `<div class="torrent-progress"><div class="progress ${st.cls}" role="progressbar" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100"><div class="fill" style="width:${percent}%"></div></div><span class="percent mono">${percent}%</span></div>`}
         ${meta.length ? `<span class="torrent-meta ${t.error ? 'error' : 'mono'}">${meta.join(' · ')}${t.error || t.missingBytes ? ` <button type="button" class="link" data-action="show-problem" data-id="${t.id}" data-stop>${tt('problem.more')}</button>` : ''}</span>` : ''}
       </div>
@@ -1644,6 +1647,12 @@ function handleAction (el, event) {
       state.menu = null
       act(invoke('save_torrent_file', { id }), (saved) => { if (saved) showInfo(t('msg.torrentSaved')) })
       break
+    case 'first': {
+      const x = state.snapshot.torrents.find((y) => y.id === id)
+      state.menu = null
+      act(invoke('set_first', { id: x && !x.first ? id : null }), () => { if (x && !x.first) showInfo(t('first.text')) })
+      break
+    }
     case 'limits': {
       const x = state.snapshot.torrents.find((y) => y.id === id)
       if (x) openModal({ id: 'limits', torrent: id, name: x.name || '…', download: x.downloadLimit, upload: x.uploadLimit })

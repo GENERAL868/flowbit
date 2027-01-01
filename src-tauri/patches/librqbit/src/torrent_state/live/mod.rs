@@ -824,6 +824,12 @@ impl TorrentStateLive {
         self.get_hns().map(|h| h.finished()).unwrap_or_default()
     }
 
+    // Flowbit patch
+    /// Whether something is playing from this torrent
+    pub fn is_watched(&self) -> bool {
+        self.streams.streamed_file_ids().next().is_some()
+    }
+
     fn has_active_streams_unfinished_files(&self, state: &TorrentStateLocked) -> bool {
         let chunks = match state.get_chunks() {
             Ok(c) => c,
@@ -1718,6 +1724,15 @@ impl PeerHandler {
                     .await?;
 
                 if let Some(session) = self.state.torrent().session.upgrade() {
+                    // Flowbit patch: first, so what waits here doesn't use up the session's limit
+                    session
+                        .room
+                        .prepare_for_download(
+                            self.state.shared.id,
+                            || self.state.is_watched(),
+                            NonZeroU32::new(request.length).unwrap(),
+                        )
+                        .await?;
                     session
                         .ratelimits
                         .prepare_for_download(NonZeroU32::new(request.length).unwrap())

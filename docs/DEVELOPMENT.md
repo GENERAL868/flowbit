@@ -9,6 +9,7 @@ ui/                    the window: index.html, app.js, updates.js, i18n.js (Engl
 src-tauri/src/
   lib.rs               app setup, commands for the window, tray, notifications, single instance
   engine.rs            librqbit session, torrent and file views, safe file paths
+  first.rs             one torrent first: how much the others may download meanwhile
   links.rs             magnet links, info hashes and web links, cleaned before use
   fetch.rs             downloads .torrent files from web links
   errors.rs            what went wrong, as codes the window has a clear text for

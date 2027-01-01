@@ -18,6 +18,7 @@ use serde::Serialize;
 use crate::{
     errors::{coded, download_error, UserError},
     fetch::{self, Fetched},
+    first::Share,
     links::{self, Link, LinkError},
     pending::Pending,
     prefs::{Prefs, MAX_LIMIT},
@@ -50,6 +51,8 @@ pub struct Engine {
     pub space: Arc<Space>,
     /// Info hashes of torrents that only have sources librqbit can't use
     web_only: Mutex<HashSet<String>>,
+    /// The torrent the others make room for right now, by id, and how much they may take
+    first: Mutex<Option<(usize, Share)>>,
 }
 
 /// A torrent that was added, or was already in the list
@@ -117,6 +120,7 @@ impl Engine {
             stream_listener: Mutex::new(Some(listener)),
             pending: Pending::default(),
             web_only: Mutex::default(),
+            first: Mutex::default(),
         })
     }
 
@@ -152,6 +156,35 @@ impl Engine {
         let limits = limits_of(download, upload);
         self.session().set_torrent_limits(&handle, limits).await;
         Ok(())
+    }
+
+    /// Has the others make room for a torrent while it downloads, see first.rs. Called every
+    /// two seconds with its info hash, which is empty when no torrent goes first.
+    pub fn make_room(&self, info_hash: &str, torrents: &[TorrentView]) {
+        let mut now = self.first.lock().unwrap();
+        let room = &self.session().room;
+        let first = torrents
+            .iter()
+            .find(|t| t.info_hash == info_hash && t.downloads());
+        let Some(first) = first else {
+            *now = None;
+            room.set(None, None);
+            return;
+        };
+        let limit = match now.as_mut() {
+            Some((id, share)) if *id == first.id => {
+                let others = torrents.iter().filter(|t| t.id != first.id && !t.watched);
+                share.look(first.down_speed, others.map(|t| t.down_speed).sum())
+            }
+            _ => {
+                let mut share = Share::default();
+                share.start();
+                let limit = share.limit();
+                *now = Some((first.id, share));
+                limit
+            }
+        };
+        room.set(Some(first.id), limit);
     }
 
     /// Adds a magnet link, info hash, URL or .torrent file path. Links are listed in
@@ -362,6 +395,7 @@ impl Engine {
             if t.state == "paused" && !t.finished {
                 t.missing_bytes = self.space.missing(t.id);
             }
+            t.makes_room = t.downloads() && !t.watched && self.session().room.is_made_by(t.id);
         }
         torrents
     }
@@ -521,6 +555,13 @@ pub struct TorrentView {
     pub has_metadata: bool,
     /// How much space is missing to finish a stopped torrent, see space.rs
     pub missing_bytes: Option<u64>,
+    /// Something is playing from it
+    #[serde(skip)]
+    pub watched: bool,
+    /// It's slower for now, so the first torrent is faster
+    pub makes_room: bool,
+    /// Filled in by the app: the others make room for this one
+    pub first: bool,
     /// Filled in by the app (posters live in its data folder)
     pub has_poster: bool,
 }
@@ -600,8 +641,15 @@ impl TorrentView {
                 .unwrap_or(0),
             has_metadata: metadata.is_some(),
             missing_bytes: None,
+            watched: handle.live().is_some_and(|live| live.is_watched()),
+            makes_room: false,
+            first: false,
             has_poster: false,
         }
+    }
+
+    fn downloads(&self) -> bool {
+        self.state == "live" && !self.finished
     }
 }
 
@@ -673,6 +721,7 @@ impl Engine {
             stream_listener: Mutex::new(None),
             pending: Pending::default(),
             web_only: Mutex::default(),
+            first: Mutex::default(),
         }
     }
 
@@ -1410,6 +1459,67 @@ mod tests {
         engine.set_torrent_limits(first, u32::MAX, 0).await.unwrap();
         assert_eq!(shown(&engine), [(MAX_LIMIT, 0), (0, 0)]);
         assert!(engine.set_torrent_limits(99, 1, 1).await.is_err());
+    }
+
+    /// Waits for something to become true
+    async fn until(what: &str, mut done: impl FnMut() -> bool) {
+        let wait = async {
+            while !done() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        };
+        let waited = tokio::time::timeout(PATIENCE, wait).await;
+        assert!(waited.is_ok(), "waited too long: {what}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_others_make_room_for_the_first_torrent() {
+        const MB: u64 = 1024 * 1024;
+        let (from, to) = (TestDir::new("first-from"), TestDir::new("first-to"));
+        let listen = ListenerOptions {
+            listen_addr: (Ipv4Addr::LOCALHOST, 0).into(),
+            ..Default::default()
+        };
+        let sharer = Engine::for_tests(&from.0, Some(listen), false).await;
+        let addr = sharer.session.listen_addr().unwrap();
+        let engine = Engine::offline(&to.0).await;
+        let mut ids = Vec::new();
+        for name in ["first.bin", "other.bin"] {
+            let file = from.0.join(name);
+            std::fs::write(&file, name.repeat(2 * 1024 * 1024)).unwrap();
+            let shared = sharer.share_quietly(&file).await;
+            let opts = AddTorrentOptions {
+                initial_peers: Some(vec![addr]),
+                paused: true,
+                ..Default::default()
+            };
+            let bytes = sharer.torrent_bytes(shared).unwrap();
+            let added = engine.add_with(AddTorrent::from_bytes(bytes), opts).await;
+            ids.push(added.unwrap().id);
+        }
+        let view = |id: usize| engine.list().into_iter().find(|t| t.id == id).unwrap();
+        let (first, other) = (ids[0], ids[1]);
+        for id in &ids {
+            let handle = engine.handle(*id).unwrap();
+            handle.wait_until_initialized().await.unwrap();
+        }
+        let hash = view(first).info_hash;
+        // Some seconds for the first one. The other one could be done in less than one.
+        engine.set_torrent_limits(first, 4096, 0).await.unwrap();
+        engine.resume(first).await.unwrap();
+        until("the first one starts", || view(first).state == "live").await;
+        engine.make_room(&hash, &engine.list());
+        engine.resume(other).await.unwrap();
+        until("the other one starts", || view(other).makes_room).await;
+        assert!(!view(first).makes_room);
+        until("the first one is done", || view(first).finished).await;
+        let meanwhile = view(other).progress_bytes;
+        assert!(meanwhile < 2 * MB, "the other one got {meanwhile}");
+
+        // Then it's over, and the other one goes on
+        engine.make_room(&hash, &engine.list());
+        assert!(!view(other).makes_room);
+        until("the other one is done", || view(other).finished).await;
     }
 
     // The engine gave these one piece too many, or too few

@@ -75,6 +75,7 @@ Google Translate works with no setup. You can also use DeepL, LibreTranslate or 
 - **Select torrents** or all of them, and remove them together, with or without their files
 - **Share** your own files and folders, or create a `.torrent`
 - **Speed the way you want it:** connections per torrent, pieces requested at once, and download and upload limits, for everything together or for one torrent
+- **One torrent first:** the others make room for it until it's downloaded
 - **Listening port** and extra trackers
 - **Stop when finished**, or keep seeding the torrents you choose
 - **Light in the tray:** about 60 MB with the window closed

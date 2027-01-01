@@ -8,9 +8,9 @@ This page lists every connection Flowbit makes, and who can see what.
 
 BitTorrent works by connecting people to each other, so while you have torrents in Flowbit:
 
-- **Other people sharing the same torrent** see your IP address, port and progress, and that you use Flowbit.
+- **Other people sharing the same torrent** see your IP address, port and progress, and that you use Flowbit. They tell each other who else is sharing it, and Flowbit does too (peer exchange).
 - **Trackers**, the servers named in a torrent or added by you in Preferences, get the torrent's id, your IP address and port, and how much you've downloaded and shared.
-- **The DHT**, a public network of torrent clients, is asked who shares a torrent. Flowbit takes part in it while it runs, also without torrents in the list.
+- **The DHT**, a public network of torrent clients, is asked who shares a torrent. Flowbit takes part in it while it runs, also without torrents in the list. It joins through `dht.transmissionbt.com` and `dht.libtorrent.org`.
 - **Your local network** is told which torrents you have, to find other clients in it. Your router is asked to open Flowbit's port (UPnP).
 
 Remove or pause a torrent to stop taking part in it, and quit Flowbit to end every connection. A link to a `.torrent` file is downloaded from the website it points to, which sees your IP address.
