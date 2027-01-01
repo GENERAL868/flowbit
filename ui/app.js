@@ -403,7 +403,7 @@ function renderTorrent (t) {
     if (active && !t.finished && t.etaSecs != null) meta.push(esc(eta(t.etaSecs)))
     const limits = limitText(t.downloadLimit, t.uploadLimit)
     if (limits) meta.push(tt('meta.limit', { limit: '\u0001' }).replace('\u0001', num(limits)))
-    if (t.makesRoom) meta.push(tt('meta.room'))
+    if (t.makesRoom) meta.push(`<span title="${tt('room.text')}">${tt('meta.room')}</span>`)
     if (t.missingBytes) meta.push(`<span class="no-space">${withSize('meta.noSpace', t.missingBytes)}</span>`)
   }
 
